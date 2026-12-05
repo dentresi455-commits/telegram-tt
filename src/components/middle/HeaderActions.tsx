@@ -49,7 +49,6 @@ import Link from '../ui/Link';
 import MenuItem from '../ui/MenuItem';
 import MenuSeparator from '../ui/MenuSeparator';
 import NestedMenuItem from '../ui/NestedMenuItem';
-import SendoGramChatPrivacy from './SendoGramChatPrivacy';
 import HeaderMenuContainer from './HeaderMenuContainer.async';
 
 interface OwnProps {
@@ -273,7 +272,6 @@ const HeaderActions = ({
 
   return (
     <div className="HeaderActions">
-      {!isForForum && !noMenu && <SendoGramChatPrivacy chatId={chatId} />}
       {!isForForum && canTranslate && (
         <DropdownMenu
           className="stickers-more-menu with-menu-transitions"
