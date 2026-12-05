@@ -17,7 +17,7 @@ export type PrivacyHistoryItem = {
 const DEFAULT_OPTIONS: PrivacyOptions = {
   ghost: false, keepDeleted: false, keepEdited: false, hideOnline: false, hideTyping: false, hideRead: false,
 };
-const LIMIT = 100;
+const LIMIT = 1000;
 export const PRIVACY_CHANGED_EVENT = 'sendogram-privacy-changed';
 const preferencesKey = (accountId: string) => `sendogram:privacy:v1:${accountId}`;
 const historyKey = (accountId: string) => `sendogram:history:v1:${accountId}`;
@@ -50,8 +50,27 @@ export function savePrivacyOption(accountId: string, key: PrivacyKey, value: boo
 
 export function getPrivacyHistory(accountId: string): PrivacyHistoryItem[] {
   try {
-    const parsed: unknown = JSON.parse(sessionStorage.getItem(historyKey(accountId)) || '[]');
-    return Array.isArray(parsed) ? parsed.slice(0, LIMIT) : [];
+    const key = historyKey(accountId);
+    const persistent: unknown = JSON.parse(localStorage.getItem(key) || '[]');
+    const temporary: unknown = JSON.parse(sessionStorage.getItem(key) || '[]');
+    const seen = new Set<string>();
+    const merged = [...(Array.isArray(persistent) ? persistent : []),
+      ...(Array.isArray(temporary) ? temporary : [])].filter((item: PrivacyHistoryItem) => {
+      if (!item || typeof item.text !== 'string') return false;
+      const id = JSON.stringify([item.kind, item.chatId, item.messageId, item.kind === 'edited' ? item.text : '']);
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    }).sort((a, b) => b.time - a.time).slice(0, LIMIT);
+    if (Array.isArray(temporary) && temporary.length) {
+      try {
+        localStorage.setItem(key, JSON.stringify(merged));
+        sessionStorage.removeItem(key);
+      } catch {
+        // Keep the old session copy if migration fails.
+      }
+    }
+    return merged;
   } catch {
     return [];
   }
@@ -59,6 +78,7 @@ export function getPrivacyHistory(accountId: string): PrivacyHistoryItem[] {
 
 export function clearPrivacyHistory(accountId: string): void {
   try {
+    localStorage.removeItem(historyKey(accountId));
     sessionStorage.removeItem(historyKey(accountId));
     window.dispatchEvent(new Event(PRIVACY_CHANGED_EVENT));
   } catch {
@@ -84,7 +104,7 @@ export function keepPrivacyHistory(
       && old.chatId === item.chatId && old.messageId === item.messageId)) return;
     if (kind === 'edited' && history[0]?.kind === kind && history[0]?.chatId === item.chatId
       && history[0]?.messageId === item.messageId && history[0]?.text === item.text) return;
-    sessionStorage.setItem(historyKey(accountId), JSON.stringify([item, ...history].slice(0, LIMIT)));
+    localStorage.setItem(historyKey(accountId), JSON.stringify([item, ...history].slice(0, LIMIT)));
     window.dispatchEvent(new Event(PRIVACY_CHANGED_EVENT));
   } catch {
     // Never block ordinary Telegram updates when browser storage is full or disabled.

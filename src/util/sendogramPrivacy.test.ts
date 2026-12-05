@@ -47,7 +47,7 @@ describe('SendoGram local privacy preferences', () => {
 });
 
 describe('SendoGram inline deleted snapshots', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
   it('preserves original date and sender, orders snapshots, and skips live duplicates', () => {
     keepPrivacyHistory('a', { ...example, id: 43, date: 1700000001, isOutgoing: true }, 'deleted', 0);
     keepPrivacyHistory('a', { ...example, senderId: '123' }, 'deleted', 0);
@@ -66,5 +66,21 @@ describe('SendoGram inline deleted snapshots', () => {
     keepPrivacyHistory('a', example, 'edited', 0);
     keepPrivacyHistory('a', { ...example, id: 45 }, 'deleted');
     expect(selectInlineDeletedMessages(getPrivacyHistory('a'), '123', 0, false, [], true)).toEqual([]);
+  });
+});
+
+ describe('Persistent history', () => {
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
+  it('survives session storage clearing', () => {
+    keepPrivacyHistory('a', example, 'deleted', 0);
+    sessionStorage.clear();
+    expect(getPrivacyHistory('a')).toHaveLength(1);
+    expect(getPrivacyHistory('b')).toHaveLength(0);
+  });
+  it('migrates existing session history', () => {
+    sessionStorage.setItem('sendogram:history:v1:a', JSON.stringify([{kind: 'deleted', chatId: '123', messageId: 42, text: 'Hello', time: 1}]));
+    expect(getPrivacyHistory('a')).toHaveLength(1);
+    sessionStorage.clear();
+    expect(getPrivacyHistory('a')).toHaveLength(1);
   });
 });

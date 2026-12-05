@@ -65,7 +65,7 @@ const SendoGramPrivacy = ({ accountId }: { accountId: string; chatId?: string })
       </Island>
       <p className="settings-item-description" dir="auto">
         Ko‘rinmas rejim uchta holatni boshqaradi. Server yoki boshqa qurilmalar onlayn holatini ko‘rsatishi mumkin.
-        Tarix faqat sessiyadagi oddiy matnlar uchun saqlanadi.
+        Oddiy matnlar ushbu qurilmada saqlanadi. Brauzer ma’lumotlari tozalansa, tarix yo‘qolishi mumkin.
       </p>
     </>
   );
