@@ -19,7 +19,7 @@ const OPTIONS: { key: PrivacyKey; label: string }[] = [
   { key: 'hideRead', label: 'O‘qilganlikni yashirish' },
 ];
 
-const SendoGramPrivacy = ({ accountId }: { accountId: string }) => {
+const SendoGramPrivacy = ({ accountId, chatId }: { accountId: string; chatId?: string }) => {
   const [options, setOptions] = useState(() => getPrivacyOptions(accountId));
   const [history, setHistory] = useState(() => getPrivacyHistory(accountId));
 
@@ -46,7 +46,7 @@ const SendoGramPrivacy = ({ accountId }: { accountId: string }) => {
 
   return (
     <>
-      <IslandTitle>SendoGram — Maxfiylik (sinov)</IslandTitle>
+      <IslandTitle>SendoGram — Maxfiylik</IslandTitle>
       <Island>
         {OPTIONS.map(({ key, label }) => {
           const isGhostOption = key === 'hideOnline' || key === 'hideTyping' || key === 'hideRead';
@@ -61,17 +61,21 @@ const SendoGramPrivacy = ({ accountId }: { accountId: string }) => {
           );
         })}
         <p className="settings-item-description" dir="auto">
-          Ghost Mode uchta holatni birgalikda boshqaradi. Boshqa qurilmalar va server holatlari bundan mustasno.
+          Ghost Mode onlayn, yozish va o‘qish indikatorlarini boshqaradi. Tarix tugmalari alohida yoqiladi.
+          Xabar yuborilganda Telegram serveri yoki boshqa qurilmalar onlayn holatini ko‘rsatishi mumkin.
         </p>
       </Island>
-      <IslandTitle>Xabarlar tarixi</IslandTitle>
+      <IslandTitle>{chatId ? 'Ushbu chat tarixi' : 'Barcha chatlar tarixi'}</IslandTitle>
       <Island>
         <p className="settings-item-description" dir="auto">
           Faqat shu sessiyada ko‘rilgan oddiy matnlar saqlanadi. Bir martalik va himoyalangan xabarlar saqlanmaydi.
           Eng so‘nggi 100 ta yozuv. Brauzer sessiyasi tugaganda tarix yo‘qolishi mumkin.
         </p>
-        <Button onClick={() => clearPrivacyHistory(accountId)}>Tarixni tozalash</Button>
-        {history.map((item, index) => (
+        <Button onClick={() => clearPrivacyHistory(accountId)}>Barcha tarixni tozalash</Button>
+        {!history.some((item) => !chatId || item.chatId === chatId) && (
+          <p className="settings-item-description">Hozircha saqlangan yozuv yo‘q.</p>
+        )}
+        {history.filter((item) => !chatId || item.chatId === chatId).map((item, index) => (
           <div key={`${item.chatId}:${item.messageId}:${item.kind}:${item.time}:${index}`}
             className="settings-item-description" dir="auto">
             <strong>{item.kind === 'deleted' ? 'O‘chirilgan' : 'Tahrirlangan'}</strong>

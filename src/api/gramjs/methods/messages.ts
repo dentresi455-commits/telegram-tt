@@ -1151,7 +1151,7 @@ export async function editMessage({
 
     const mtpEntities = entities && entities.map(buildMtpMessageEntity);
 
-    await invokeRequest(new GramJs.messages.EditMessage({
+    const editResult = await invokeRequest(new GramJs.messages.EditMessage({
       message: richMessage ? undefined : text,
       entities: richMessage ? undefined : mtpEntities,
       richMessage: inputRichMessage,
@@ -1163,6 +1163,7 @@ export async function editMessage({
       ...(noWebPage && { noWebpage: noWebPage }),
       ...(isInvertedMedia && { invertMedia: isInvertedMedia }),
     }), { shouldThrow: true });
+    return Boolean(editResult);
   } catch (err) {
     if (isAppliedLocally && err instanceof RPCError && err.errorMessage === 'MESSAGE_NOT_MODIFIED') return;
 
@@ -1450,6 +1451,7 @@ export async function deleteMessages({
   sendApiUpdate({
     '@type': 'deleteMessages',
     ids: messageIds,
+    privacyChatId: chat.id,
     ...(isChannel && { chatId: chat.id }),
   });
 }

@@ -1,4 +1,4 @@
-import { privacyEnabled } from '../../../util/sendogramPrivacy';
+import { keepPrivacyHistory, privacyEnabled } from '../../../util/sendogramPrivacy';
 import type {
   ApiAttachment,
   ApiChat,
@@ -1007,7 +1007,7 @@ addActionHandler('editMessage', (global, actions, payload): ActionReturnType => 
       if (!attachment) return;
     }
 
-    await sendWithUploadProgress(global, Boolean(attachments), (progressCallback) => callApi('editMessage', {
+    const didEdit = await sendWithUploadProgress(global, Boolean(attachments), (progressCallback) => callApi('editMessage', {
       chat,
       message,
       attachment,
@@ -1016,6 +1016,10 @@ addActionHandler('editMessage', (global, actions, payload): ActionReturnType => 
       richMessage,
       noWebPage: selectNoWebPage(global, chatId, threadId),
     }, progressCallback), message);
+    if (didEdit && text !== message.content.text?.text
+      && getGlobal().currentUserId === global.currentUserId && privacyEnabled(global.currentUserId, 'keepEdited')) {
+      keepPrivacyHistory(global.currentUserId, message, 'edited');
+    }
   })();
 });
 
@@ -1726,7 +1730,8 @@ addActionHandler('stopTypingDraft', async (global, actions, payload): Promise<vo
 
 addActionHandler('sendMessageAction', async (global, actions, payload): Promise<void> => {
   const { action, chatId, threadId } = payload;
-  if (action.type === 'typing' && privacyEnabled(global.currentUserId, 'hideTyping')) return;
+  if (action.type !== 'cancel' && action.type !== 'stopDraft'
+    && privacyEnabled(global.currentUserId, 'hideTyping')) return;
   if (global.connectionState !== 'connectionStateReady') return;
   if (selectIsChatWithSelf(global, chatId)) return;
 
@@ -1811,6 +1816,16 @@ const pendingMediaReadIdsByChat = new Map<string, Set<number>>();
 
 addActionHandler('markMessagesRead', async (global, actions, payload): Promise<void> => {
   const { chatId, messageIds } = payload;
+  if (privacyEnabled(global.currentUserId, 'hideRead')) {
+    const requiredIds = messageIds.filter((id) => {
+      const message = selectChatMessage(global, chatId, id);
+      return message && (message.isProtected || message.isEphemeral || message.ttlPeriod || message.content.ttlSeconds);
+    });
+    if (!requiredIds.length) return;
+    const protectedChat = selectChat(global, chatId);
+    if (protectedChat) await callApi('markMessagesRead', { chat: protectedChat, messageIds: requiredIds });
+    return;
+  }
   const chat = selectChat(global, chatId);
   if (!chat) {
     return;

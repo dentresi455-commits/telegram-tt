@@ -295,6 +295,7 @@ export type ApiUpdateDeleteEphemeralMessages = {
 
 export type ApiUpdateMessage = {
   '@type': 'updateMessage';
+  isServerEdit?: true;
   chatId: string;
   id: number;
   poll?: ApiMessagePoll;
@@ -461,6 +462,7 @@ export type ApiUpdateServiceNotification = {
 
 export type ApiUpdateDeleteMessages = {
   '@type': 'deleteMessages';
+  privacyChatId?: string;
   ids: number[];
   chatId?: string;
 };

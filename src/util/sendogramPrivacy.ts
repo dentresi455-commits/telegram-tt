@@ -65,7 +65,7 @@ export function clearPrivacyHistory(accountId: string): void {
 export function keepPrivacyHistory(
   accountId: string | undefined, message: ApiMessage | undefined, kind: PrivacyHistoryItem['kind'],
 ): void {
-  if (!accountId || !message || message.isEphemeral || message.isProtected || message.isScheduled
+  if (!accountId || !message || message.isEphemeral || message.isProtected || message.isScheduled || message.isTypingDraft
     || message.ttlPeriod || message.content.ttlSeconds || message.content.action || message.content.paidMedia) return;
   const text = message.content.text?.text;
   if (!text) return;

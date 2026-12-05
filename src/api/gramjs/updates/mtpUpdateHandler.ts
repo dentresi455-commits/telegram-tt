@@ -437,6 +437,7 @@ export function updater(update: Update) {
       poll,
       webPages,
       isFull: true,
+      isServerEdit: true,
     });
   } else if (update instanceof GramJs.UpdateMessageReactions) {
     sendApiUpdate({
