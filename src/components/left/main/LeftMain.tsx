@@ -197,12 +197,6 @@ const LeftMain = ({
       onMouseEnter={!IS_TOUCH_ENV ? handleMouseEnter : undefined}
       onMouseLeave={!IS_TOUCH_ENV ? handleMouseLeave : undefined}
     >
-      {content === LeftColumnContent.ChatList && !isForumPanelOpen && !isCommunityPanelOpen && (
-        <div className="sendogram-ios-heading">
-          <span className="sendogram-ios-brand">SendoGram</span>
-          <h1>{lang('SearchTabChats')}</h1>
-        </div>
-      )}
       <LeftMainHeader
         shouldHideSearch={isForumPanelVisible}
         content={content}
