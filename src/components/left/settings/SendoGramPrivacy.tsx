@@ -3,12 +3,12 @@ import { getActions } from '../../../global';
 
 import type { PrivacyKey } from '../../../util/sendogramPrivacy';
 import {
-  clearPrivacyHistory, getPrivacyHistory, getPrivacyOptions, PRIVACY_CHANGED_EVENT, privacyEnabled, savePrivacyOption,
+  getPrivacyOptions, PRIVACY_CHANGED_EVENT, privacyEnabled, savePrivacyOption,
 } from '../../../util/sendogramPrivacy';
 
 import Island, { IslandTitle } from '../../gili/layout/Island';
-import Button from '../../ui/Button';
-import Checkbox from '../../ui/Checkbox';
+import Row, { RowDividerInset } from '../../gili/layout/Row';
+import Switch from '../../gili/primitives/Switch';
 
 const OPTIONS: { key: PrivacyKey; label: string }[] = [
   { key: 'ghost', label: 'Ghost Mode — Ko‘rinmas rejim' },
@@ -19,14 +19,12 @@ const OPTIONS: { key: PrivacyKey; label: string }[] = [
   { key: 'hideRead', label: 'O‘qilganlikni yashirish' },
 ];
 
-const SendoGramPrivacy = ({ accountId, chatId }: { accountId: string; chatId?: string }) => {
+const SendoGramPrivacy = ({ accountId }: { accountId: string; chatId?: string }) => {
   const [options, setOptions] = useState(() => getPrivacyOptions(accountId));
-  const [history, setHistory] = useState(() => getPrivacyHistory(accountId));
 
   useEffect(() => {
     const refresh = () => {
       setOptions(getPrivacyOptions(accountId));
-      setHistory(getPrivacyHistory(accountId));
     };
     refresh();
     window.addEventListener(PRIVACY_CHANGED_EVENT, refresh);
@@ -50,40 +48,24 @@ const SendoGramPrivacy = ({ accountId, chatId }: { accountId: string; chatId?: s
       <Island>
         {OPTIONS.map(({ key, label }) => {
           const isGhostOption = key === 'hideOnline' || key === 'hideTyping' || key === 'hideRead';
+          const checked = Boolean(options[key] || (options.ghost && isGhostOption));
+          const disabled = Boolean(options.ghost && isGhostOption);
           return (
-            <Checkbox
+            <Row
               key={key}
-              label={label}
-              checked={Boolean(options[key] || (options.ghost && isGhostOption))}
-              disabled={options.ghost && isGhostOption}
-              onCheck={(value) => change(key, value)}
+              title={label}
+              dividerInset={RowDividerInset.Edge}
+              disabled={disabled}
+              after={<Switch checked={checked} disabled={disabled} nonInteractive aria-label={label} />}
+              onClick={() => change(key, !checked)}
             />
           );
         })}
-        <p className="settings-item-description" dir="auto">
-          Ghost Mode onlayn, yozish va o‘qish indikatorlarini boshqaradi. Tarix tugmalari alohida yoqiladi.
-          Xabar yuborilganda Telegram serveri yoki boshqa qurilmalar onlayn holatini ko‘rsatishi mumkin.
-        </p>
       </Island>
-      <IslandTitle>{chatId ? 'Ushbu chat tarixi' : 'Barcha chatlar tarixi'}</IslandTitle>
-      <Island>
-        <p className="settings-item-description" dir="auto">
-          Faqat shu sessiyada ko‘rilgan oddiy matnlar saqlanadi. Bir martalik va himoyalangan xabarlar saqlanmaydi.
-          Eng so‘nggi 100 ta yozuv. Brauzer sessiyasi tugaganda tarix yo‘qolishi mumkin.
-        </p>
-        <Button onClick={() => clearPrivacyHistory(accountId)}>Barcha tarixni tozalash</Button>
-        {!history.some((item) => !chatId || item.chatId === chatId) && (
-          <p className="settings-item-description">Hozircha saqlangan yozuv yo‘q.</p>
-        )}
-        {history.filter((item) => !chatId || item.chatId === chatId).map((item, index) => (
-          <div key={`${item.chatId}:${item.messageId}:${item.kind}:${item.time}:${index}`}
-            className="settings-item-description" dir="auto">
-            <strong>{item.kind === 'deleted' ? 'O‘chirilgan' : 'Tahrirlangan'}</strong>
-            {' · '}{new Date(item.time).toLocaleString()}{' · Chat '}{item.chatId}
-            <p>{item.text}</p>
-          </div>
-        ))}
-      </Island>
+      <p className="settings-item-description" dir="auto">
+        Ko‘rinmas rejim uchta holatni boshqaradi. Server yoki boshqa qurilmalar onlayn holatini ko‘rsatishi mumkin.
+        Tarix faqat sessiyadagi oddiy matnlar uchun saqlanadi.
+      </p>
     </>
   );
 };
