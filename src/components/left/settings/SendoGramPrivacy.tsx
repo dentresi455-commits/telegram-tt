@@ -7,16 +7,16 @@ import {
 } from '../../../util/sendogramPrivacy';
 
 import Island, { IslandTitle } from '../../gili/layout/Island';
-import Row, { RowDividerInset } from '../../gili/layout/Row';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Switch from '../../gili/primitives/Switch';
 
-const OPTIONS: { key: PrivacyKey; label: string }[] = [
-  { key: 'ghost', label: 'Ghost Mode — Ko‘rinmas rejim' },
-  { key: 'keepDeleted', label: 'O‘chirilgan xabarlar tarixi' },
-  { key: 'keepEdited', label: 'Tahrirlangan xabarlar tarixi' },
-  { key: 'hideOnline', label: 'Onlayn holatini yashirish' },
-  { key: 'hideTyping', label: 'Yozayotganlikni yashirish' },
-  { key: 'hideRead', label: 'O‘qilganlikni yashirish' },
+const OPTIONS = [
+  { key: 'ghost' as PrivacyKey, icon: 'eye-crossed' as const, color: 'purple' as const, label: 'Ghost Mode — Ko‘rinmas rejim' },
+  { key: 'keepDeleted' as PrivacyKey, icon: 'delete' as const, color: 'red' as const, label: 'O‘chirilgan xabarlar tarixi' },
+  { key: 'keepEdited' as PrivacyKey, icon: 'edit' as const, color: 'orange' as const, label: 'Tahrirlangan xabarlar tarixi' },
+  { key: 'hideOnline' as PrivacyKey, icon: 'user-online' as const, color: 'green' as const, label: 'Onlayn holatini yashirish' },
+  { key: 'hideTyping' as PrivacyKey, icon: 'message' as const, color: 'blue' as const, label: 'Yozayotganlikni yashirish' },
+  { key: 'hideRead' as PrivacyKey, icon: 'message-read' as const, color: 'gray' as const, label: 'O‘qilganlikni yashirish' },
 ];
 
 const SendoGramPrivacy = ({ accountId }: { accountId: string; chatId?: string }) => {
@@ -46,15 +46,16 @@ const SendoGramPrivacy = ({ accountId }: { accountId: string; chatId?: string })
     <>
       <IslandTitle>SendoGram — Maxfiylik</IslandTitle>
       <Island>
-        {OPTIONS.map(({ key, label }) => {
+        {OPTIONS.map(({ key, label, icon, color }) => {
           const isGhostOption = key === 'hideOnline' || key === 'hideTyping' || key === 'hideRead';
           const checked = Boolean(options[key] || (options.ghost && isGhostOption));
           const disabled = Boolean(options.ghost && isGhostOption);
           return (
             <Row
               key={key}
+              before={<RowIcon name={icon} color={color} />}
               title={label}
-              dividerInset={RowDividerInset.Edge}
+              dividerInset={RowDividerInset.IconCompact}
               disabled={disabled}
               after={<Switch checked={checked} disabled={disabled} nonInteractive aria-label={label} />}
               onClick={() => change(key, !checked)}
