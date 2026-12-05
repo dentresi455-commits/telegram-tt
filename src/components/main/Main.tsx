@@ -90,6 +90,7 @@ import Dialogs from './Dialogs';
 import DownloadManager from './DownloadManager';
 import DraftRecipientPicker from './DraftRecipientPicker.async';
 import FoldersSidebar from './FoldersSidebar';
+import SendogramMobileTabs from './SendogramMobileTabs';
 import ForwardRecipientPicker from './ForwardRecipientPicker.async';
 import GameModal from './GameModal';
 import HistoryCalendar from './HistoryCalendar.async';
@@ -663,6 +664,7 @@ const Main = ({
       )}
       <FoldersSidebar isMobile={isMobile} isActive={isFoldersSidebarShown} />
       <LeftColumn ref={leftColumnRef} isFoldersSidebarShown={isFoldersSidebarShown} />
+      {IS_IOS && isMobile && isLeftColumnOpen && !isRightColumnOpen && <SendogramMobileTabs />}
       <MiddleColumn
         leftColumnRef={leftColumnRef}
         isMobile={isMobile}

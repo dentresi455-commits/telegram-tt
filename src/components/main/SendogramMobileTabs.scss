@@ -1,0 +1,113 @@
+/* SendoGram iOS appearance. Original authentication, navigation and viewport behavior remain intact. */
+.sendogram-mobile-tabs, .sendogram-ios-heading { display: none; }
+
+@media (max-width: 600px) {
+  body.is-ios {
+    #Main {
+      --sendogram-tab-height: 64px;
+      --sendogram-tab-reserve: calc(var(--sendogram-tab-height) + max(8px, env(safe-area-inset-bottom)) + 8px);
+      --sendogram-accent: #007aff;
+      --border-radius-messages: 1.125rem;
+      --border-radius-messages-small: 0.375rem;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .sendogram-ios-heading {
+      display: flex;
+      flex: 0 0 auto;
+      flex-direction: column;
+      padding: max(9px, env(safe-area-inset-top)) 18px 2px;
+      color: var(--color-text);
+      h1 {
+        margin: 0;
+        font-size: 30px;
+        line-height: 1.12;
+        font-weight: 700;
+        letter-spacing: -0.035em;
+      }
+    }
+    .sendogram-ios-brand {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.055em;
+      color: var(--sendogram-accent);
+    }
+    #LeftMainHeader .SearchInput {
+      border-radius: 13px;
+      border-color: transparent;
+      background-color: var(--color-interactive-element-rest);
+      input { border-radius: 13px; font-size: 16px; }
+    }
+    #LeftColumn-main .Chat .info .title {
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    #Main:not(.has-call-header) > .sendogram-mobile-tabs {
+      position: absolute;
+      z-index: 12;
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      bottom: max(8px, env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      align-items: center;
+      height: var(--sendogram-tab-height);
+      padding: 4px;
+      border: 1px solid color-mix(in srgb, var(--color-text) 9%, transparent);
+      border-radius: 26px;
+      background: var(--color-background);
+      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.14);
+      overflow: hidden;
+    }
+    @supports ((-webkit-backdrop-filter: blur(16px)) or (backdrop-filter: blur(16px))) {
+      #Main:not(.has-call-header) > .sendogram-mobile-tabs {
+        background: color-mix(in srgb, var(--color-background) 88%, transparent);
+        -webkit-backdrop-filter: blur(20px) saturate(1.35);
+        backdrop-filter: blur(20px) saturate(1.35);
+      }
+    }
+    &:not(.keyboard-visible) #Main:has(> .sendogram-mobile-tabs):not(.has-call-header) #LeftColumn {
+      bottom: var(--sendogram-tab-reserve);
+      height: auto;
+    }
+    .sendogram-tab {
+      appearance: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 2px;
+      width: 100%;
+      height: 54px;
+      min-width: 0;
+      border: 0;
+      border-radius: 21px;
+      padding: 4px 2px;
+      background: transparent;
+      color: var(--color-text-secondary);
+      font: inherit;
+      touch-action: manipulation;
+      transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
+      .icon { font-size: 24px; line-height: 1; }
+      span {
+        max-width: 100%;
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 1.2;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      &.selected { color: var(--sendogram-accent); background: color-mix(in srgb, var(--sendogram-accent) 10%, transparent); }
+      &:active { transform: scale(0.95); }
+      &:focus-visible { outline: 2px solid var(--sendogram-accent); outline-offset: -3px; }
+    }
+    &.keyboard-visible #Main > .sendogram-mobile-tabs { display: none !important; }
+    &.keyboard-visible #MiddleColumn .middle-column-footer { transition: none !important; }
+    &.keyboard-visible #Main #LeftMainHeader .SearchInput { transition: none; }
+  }
+  html.theme-dark body.is-ios #Main { --sendogram-accent: #64b5ff; }
+  @media (prefers-reduced-motion: reduce) {
+    body.is-ios .sendogram-tab { transition: none; }
+  }
+}
