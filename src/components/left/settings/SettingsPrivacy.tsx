@@ -23,6 +23,7 @@ import Island, { IslandTitle } from '../../gili/layout/Island';
 import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Button from '../../ui/Button';
 import Checkbox from '../../ui/Checkbox';
+import SendoGramPrivacy from './SendoGramPrivacy';
 
 type OwnProps = {
   isActive?: boolean;
@@ -30,6 +31,7 @@ type OwnProps = {
 };
 
 type StateProps = {
+  currentUserId?: string;
   isCurrentUserPremium?: boolean;
   hasPassword?: boolean;
   hasPasscode?: boolean;
@@ -56,6 +58,7 @@ const DAYS_PER_MONTH = 30;
 
 const SettingsPrivacy = ({
   isActive,
+  currentUserId,
   isCurrentUserPremium,
   hasPassword,
   hasPasscode,
@@ -211,6 +214,7 @@ const SettingsPrivacy = ({
 
   return (
     <div className="settings-content custom-scroll">
+      {currentUserId && <SendoGramPrivacy key={currentUserId} accountId={currentUserId} />}
       <Island>
         <Row
           before={<RowIcon name="block-filled" color="red" />}
@@ -466,6 +470,7 @@ export default memo(withGlobal<OwnProps>(
     const isCurrentUserPremium = selectIsCurrentUserPremium(global);
 
     return {
+      currentUserId: global.currentUserId,
       isCurrentUserPremium,
       hasPassword,
       hasPasscode: Boolean(hasPasscode),

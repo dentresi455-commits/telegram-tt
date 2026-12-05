@@ -1,3 +1,4 @@
+import { keepPrivacyHistory, privacyEnabled } from '../../../util/sendogramPrivacy';
 import type {
   ApiMediaExtendedPreview, ApiMessage, ApiReactions,
   ApiWebPage,
@@ -669,6 +670,12 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
         || message.content.richMessage?.isRtl !== currentMessage.content.richMessage?.isRtl
       );
 
+      if (hasContentChanged && message.editDate !== undefined && message.editDate !== currentMessage.editDate
+        && message.content?.text?.text !== currentMessage.content.text?.text
+        && !isLocalMessageId(id) && privacyEnabled(global.currentUserId, 'keepEdited')) {
+        keepPrivacyHistory(global.currentUserId, currentMessage, 'edited');
+      }
+
       if (hasRichMessageEdit || hasContentChanged) {
         global = clearMessageTranslation(global, chatId, id);
         global = clearMessageSummary(global, chatId, id);
@@ -1002,6 +1009,13 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
     case 'deleteMessages': {
       const { ids, chatId } = update;
 
+      if (privacyEnabled(global.currentUserId, 'keepDeleted')) {
+        ids.forEach((id) => {
+          if (isLocalMessageId(id)) return;
+          const sourceChat = chatId || selectCommonBoxChatId(global, id);
+          if (sourceChat) keepPrivacyHistory(global.currentUserId, selectChatMessage(global, sourceChat, id), 'deleted');
+        });
+      }
       deleteMessages(global, chatId, ids, actions);
       break;
     }

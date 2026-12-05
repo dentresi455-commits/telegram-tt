@@ -1,3 +1,4 @@
+import { privacyEnabled } from '../../../util/sendogramPrivacy';
 import type { ApiError, ApiPrivacySettings, ApiUsername } from '../../../api/types';
 import type { ThemeKey } from '../../../types';
 import type { ActionReturnType } from '../../types';
@@ -746,7 +747,7 @@ addActionHandler('setPrivacySettings', async (global, actions, payload): Promise
 
 addActionHandler('updateIsOnline', (global, actions, payload): ActionReturnType => {
   if (global.connectionState !== 'connectionStateReady') return;
-  callApi('updateIsOnline', payload.isOnline);
+  callApi('updateIsOnline', payload.isOnline && !privacyEnabled(global.currentUserId, 'hideOnline'));
 });
 
 addActionHandler('loadContentSettings', async (global): Promise<void> => {

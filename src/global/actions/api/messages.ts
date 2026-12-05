@@ -1,3 +1,4 @@
+import { privacyEnabled } from '../../../util/sendogramPrivacy';
 import type {
   ApiAttachment,
   ApiChat,
@@ -1725,6 +1726,7 @@ addActionHandler('stopTypingDraft', async (global, actions, payload): Promise<vo
 
 addActionHandler('sendMessageAction', async (global, actions, payload): Promise<void> => {
   const { action, chatId, threadId } = payload;
+  if (action.type === 'typing' && privacyEnabled(global.currentUserId, 'hideTyping')) return;
   if (global.connectionState !== 'connectionStateReady') return;
   if (selectIsChatWithSelf(global, chatId)) return;
 
@@ -1750,6 +1752,7 @@ addActionHandler('reportChannelSpam', (global, actions, payload): ActionReturnTy
 });
 
 addActionHandler('markMessageListRead', (global, actions, payload): ActionReturnType => {
+  if (privacyEnabled(global.currentUserId, 'hideRead')) return undefined;
   if (selectIsCurrentUserFrozen(global)) return undefined;
   const { maxId, tabId = getCurrentTabId() } = payload;
   if (isLocalMessageId(maxId)) return undefined;
@@ -1766,6 +1769,8 @@ addActionHandler('markMessageListRead', (global, actions, payload): ActionReturn
   }
 
   runDebouncedForMarkRead(() => {
+    const latest = getGlobal();
+    if (latest.currentUserId !== global.currentUserId || privacyEnabled(latest.currentUserId, 'hideRead')) return;
     void callApi('markMessageListRead', {
       chat, threadId, maxId,
     });
