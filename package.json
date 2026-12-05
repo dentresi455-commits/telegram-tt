@@ -35,7 +35,9 @@
     "postinstall": "node -e \"require('fs').rmSync('.cache', { recursive: true, force: true })\"",
     "postversion": "echo $(node -p \"require('./package.json').version\") > public/version.txt && git commit --amend --no-verify --no-edit public/version.txt",
     "session:create": "tsx ./dev/createSession.ts",
-    "session:copy": "tsx ./dev/createSession.ts --copy"
+    "session:copy": "tsx ./dev/createSession.ts --copy",
+    "prebuild:production": "node dev/sendogram-icons.mjs",
+    "prebuild:dev": "node dev/sendogram-icons.mjs"
   },
   "engines": {
     "node": "^24.15 || ^26",
