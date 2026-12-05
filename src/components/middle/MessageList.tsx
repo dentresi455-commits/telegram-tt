@@ -78,6 +78,9 @@ import { isLocalMessageId } from '../../util/keys/messageKey';
 import resetScroll from '../../util/resetScroll';
 import { debounce, onTickEnd } from '../../util/schedulers';
 import { getServerTime } from '../../util/serverTime';
+import {
+  getPrivacyHistory, PRIVACY_CHANGED_EVENT, privacyEnabled, selectInlineDeletedMessages,
+} from '../../util/sendogramPrivacy';
 import getOffsetToContainer from '../../util/visibility/getOffsetToContainer';
 import { REM } from '../common/helpers/mediaDimensions';
 import { groupMessages } from './helpers/groupMessages';
@@ -376,6 +379,23 @@ const MessageList = ({
     && threadId !== currentUserId;
 
   const areMessagesLoaded = Boolean(messageIds);
+  const [localHistory, setLocalHistory] = useState(() => ({
+    accountId: currentUserId,
+    items: currentUserId && privacyEnabled(currentUserId, 'keepDeleted') ? getPrivacyHistory(currentUserId) : [],
+  }));
+  useEffect(() => {
+    const refresh = () => setLocalHistory({
+      accountId: currentUserId,
+      items: currentUserId && privacyEnabled(currentUserId, 'keepDeleted') ? getPrivacyHistory(currentUserId) : [],
+    });
+    refresh();
+    window.addEventListener(PRIVACY_CHANGED_EVENT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(PRIVACY_CHANGED_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, [currentUserId]);
 
   const latestRenderData = useMemo(() => {
     if (type !== 'thread' || !messageIds || !messagesById) {
@@ -553,16 +573,28 @@ const MessageList = ({
 
   useNativeCopySelectedMessages(isActive, chatId, threadId, type, copyMessagesByIds);
 
+  const inlineDeletedMessages = useMemo(() => {
+    if (!areMessagesLoaded || type !== 'thread' || isQuickPreview || isChatProtected || isSavedDialog
+      || !currentUserId || localHistory.accountId !== currentUserId
+      || (isForum && threadId === MAIN_THREAD_ID)) return [];
+    return selectInlineDeletedMessages(
+      localHistory.items, chatId, threadId, !isForum && threadId === MAIN_THREAD_ID,
+      (renderMessageIds || []).filter((id) => !isLocalMessageId(id)), Boolean(isViewportNewest),
+    );
+  }, [areMessagesLoaded, type, isQuickPreview, isChatProtected, isSavedDialog, currentUserId,
+    localHistory, isForum, chatId, threadId, renderMessageIds, isViewportNewest]);
+  const inlineDeletedIds = useMemo(() => new Set(inlineDeletedMessages.map(({ id }) => id)), [inlineDeletedMessages]);
+
   const messageGroups = useMemo(() => {
-    if (!renderMessageIds?.length || !renderMessagesById) {
+    if (!renderMessageIds?.length && !inlineDeletedMessages.length) {
       return undefined;
     }
 
     const listedMessages: ApiMessage[] = [];
-    renderMessageIds.forEach((id, index, arr) => {
+    (renderMessageIds || []).forEach((id, index, arr) => {
       const prevMessage = listedMessages[listedMessages.length - 1];
 
-      const message = renderMessagesById[id];
+      const message = renderMessagesById?.[id];
       if (!message) {
         return;
       }
@@ -610,6 +642,8 @@ const MessageList = ({
       }
     });
 
+    listedMessages.push(...inlineDeletedMessages);
+
     // Service notifications have local IDs which may be not in sync with real message history
     return listedMessages.length
       ? groupMessages(
@@ -620,9 +654,10 @@ const MessageList = ({
         withUsers,
         effectiveLiveTailStartOriginalId,
         withTopicSeparators,
+        inlineDeletedIds,
       )
       : undefined;
-  }, [withUsers,
+  }, [withUsers, inlineDeletedMessages, inlineDeletedIds,
     renderMessageIds, renderMessagesById, type,
     isForum, withTopicSeparators,
     threadId, isChatWithSelf, channelJoinInfo, effectiveLiveTailStartOriginalId]);
@@ -1389,7 +1424,7 @@ const MessageList = ({
 
   const noAvatars = Boolean(!withUsers || (isChannelChat && !isChannelWithAvatars));
   const shouldRenderGreeting = isUserId(chatId) && !isChatWithSelf && !isBot && !isAnonymousForwards
-    && type === 'thread'
+    && type === 'thread' && !inlineDeletedIds.size
     && (
       (
         !messageGroups && !lastMessage && messageIds
@@ -1419,7 +1454,7 @@ const MessageList = ({
     isChatProtected && 'hide-on-print',
   );
 
-  const hasMessages = Boolean((renderMessageIds && messageGroups) || lastMessage);
+  const hasMessages = Boolean(messageGroups || lastMessage);
 
   useEffect(() => {
     if (hasMessages) return;
@@ -1437,7 +1472,7 @@ const MessageList = ({
     Content.AccountInfo
   ) : shouldRenderGreeting ? (
     Content.ContactGreeting
-  ) : renderMessageIds && (!messageGroups || isGroupChatJustCreated || isEmptyTopic) ? (
+  ) : renderMessageIds && (!messageGroups || (!inlineDeletedIds.size && (isGroupChatJustCreated || isEmptyTopic))) ? (
     Content.NoMessages
   ) : hasMessages ? (
     Content.MessageList
@@ -1481,9 +1516,10 @@ const MessageList = ({
         isChannelChat={isChannelChat}
         isChatMonoforum={isChatMonoforum}
         isSavedDialog={isSavedDialog}
-        messageIds={renderMessageIds || [lastMessage!.id]}
-        historyMessageIds={messageIds || [lastMessage!.id]}
+        messageIds={renderMessageIds || (lastMessage ? [lastMessage.id] : [])}
+        historyMessageIds={messageIds || (lastMessage ? [lastMessage.id] : [])}
         messageGroups={messageGroups || groupMessages([lastMessage!])}
+        inlineDeletedIds={inlineDeletedIds}
         getContainerHeight={getContainerHeight}
         isViewportNewest={Boolean(isViewportNewest)}
         isUnread={Boolean(firstUnreadId)}

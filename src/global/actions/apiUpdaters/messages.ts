@@ -107,6 +107,7 @@ import {
   selectFirstUnreadId,
   selectIsChatListed,
   selectIsChatWithSelf,
+  selectIsMessageProtected,
   selectIsMessageInCurrentMessageList,
   selectIsServiceChatReady,
   selectIsViewportNewest,
@@ -1012,7 +1013,10 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
         ids.forEach((id) => {
           if (isLocalMessageId(id)) return;
           const sourceChat = update.privacyChatId || chatId || selectCommonBoxChatId(global, id);
-          if (sourceChat) keepPrivacyHistory(global.currentUserId, selectChatMessage(global, sourceChat, id), 'deleted');
+          const message = sourceChat ? selectChatMessage(global, sourceChat, id) : undefined;
+          if (message && selectChat(global, message.chatId) && !selectIsMessageProtected(global, message)) {
+            keepPrivacyHistory(global.currentUserId, message, 'deleted', selectThreadIdFromMessage(global, message));
+          }
         });
       }
       deleteMessages(global, chatId, ids, actions);

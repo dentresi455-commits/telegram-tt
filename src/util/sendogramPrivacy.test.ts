@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ApiMessage } from '../api/types';
 import {
   clearPrivacyHistory, getPrivacyHistory, getPrivacyOptions, keepPrivacyHistory, privacyEnabled, savePrivacyOption,
+  selectInlineDeletedMessages,
 } from './sendogramPrivacy';
 
 const example: ApiMessage = {
@@ -42,5 +43,28 @@ describe('SendoGram local privacy preferences', () => {
     expect(getPrivacyHistory('b')).toHaveLength(0);
     clearPrivacyHistory('a');
     expect(getPrivacyHistory('a')).toHaveLength(0);
+  });
+});
+
+describe('SendoGram inline deleted snapshots', () => {
+  beforeEach(() => sessionStorage.clear());
+  it('preserves original date and sender, orders snapshots, and skips live duplicates', () => {
+    keepPrivacyHistory('a', { ...example, id: 43, date: 1700000001, isOutgoing: true }, 'deleted', 0);
+    keepPrivacyHistory('a', { ...example, senderId: '123' }, 'deleted', 0);
+    const history = getPrivacyHistory('a');
+    const rows = selectInlineDeletedMessages(history, '123', 0, false, [], true);
+    expect(rows.map(({ id }) => id)).toEqual([42, 43]);
+    expect(rows[0].date).toBe(1700000000);
+    expect(rows[0].senderId).toBe('123');
+    expect(rows[1].isOutgoing).toBe(true);
+    expect(selectInlineDeletedMessages(history, '123', 0, false, [42], true).map(({ id }) => id)).toEqual([43]);
+    expect(selectInlineDeletedMessages(history, 'different', 0, false, [], true)).toEqual([]);
+    expect(selectInlineDeletedMessages(history, '123', 8, false, [], true)).toEqual([]);
+    expect(selectInlineDeletedMessages(history, '123', 0, false, [44, 45], false)).toEqual([]);
+  });
+  it('does not insert edited or legacy history records into chat', () => {
+    keepPrivacyHistory('a', example, 'edited', 0);
+    keepPrivacyHistory('a', { ...example, id: 45 }, 'deleted');
+    expect(selectInlineDeletedMessages(getPrivacyHistory('a'), '123', 0, false, [], true)).toEqual([]);
   });
 });

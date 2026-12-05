@@ -729,3 +729,38 @@
     visibility: visible;
   }
 }
+
+/* Local-only archive rows are deliberately not .message-list-item elements. */
+.MessageList .sendogram-deleted-row {
+  display: flex;
+  justify-content: flex-start;
+  margin-block: 0.25rem;
+  padding-inline: 0.25rem;
+  &.sendogram-deleted-own {
+    justify-content: flex-end;
+  }
+}
+.MessageList .sendogram-deleted-bubble {
+  max-width: min(82%, 30rem);
+  min-width: 6rem;
+  padding: 0.5rem 0.7rem 0.35rem;
+  border-radius: 1rem;
+  background: var(--color-background);
+  color: var(--color-text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+.MessageList .sendogram-deleted-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.MessageList .sendogram-deleted-meta {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  font-size: 0.7rem;
+  color: var(--color-text-secondary);
+}
+.MessageList .sendogram-deleted-label {
+  color: var(--color-error, #d14b4b);
+  font-weight: 600;
+}

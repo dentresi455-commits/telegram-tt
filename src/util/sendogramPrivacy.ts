@@ -8,6 +8,10 @@ export type PrivacyHistoryItem = {
   messageId: number;
   text: string;
   time: number;
+  originalDate?: number;
+  isOutgoing?: boolean;
+  senderId?: string;
+  threadId?: number | string;
 };
 
 const DEFAULT_OPTIONS: PrivacyOptions = {
@@ -64,6 +68,7 @@ export function clearPrivacyHistory(accountId: string): void {
 
 export function keepPrivacyHistory(
   accountId: string | undefined, message: ApiMessage | undefined, kind: PrivacyHistoryItem['kind'],
+  threadId?: number | string,
 ): void {
   if (!accountId || !message || message.isEphemeral || message.isProtected || message.isScheduled || message.isTypingDraft
     || message.ttlPeriod || message.content.ttlSeconds || message.content.action || message.content.paidMedia) return;
@@ -71,6 +76,7 @@ export function keepPrivacyHistory(
   if (!text) return;
   const item: PrivacyHistoryItem = {
     kind, chatId: message.chatId, messageId: message.id, text: text.slice(0, 4000), time: Date.now(),
+    originalDate: message.date, isOutgoing: message.isOutgoing, senderId: message.senderId, threadId,
   };
   try {
     const history = getPrivacyHistory(accountId);
@@ -83,4 +89,33 @@ export function keepPrivacyHistory(
   } catch {
     // Never block ordinary Telegram updates when browser storage is full or disabled.
   }
+}
+
+// Presentation-only snapshots. Never insert these into Telegram's message store.
+export function selectInlineDeletedMessages(
+  history: PrivacyHistoryItem[], chatId: string, threadId: number | string,
+  includeOtherThreads: boolean, liveIds: number[], isNewest: boolean,
+): ApiMessage[] {
+  const live = new Set(liveIds);
+  const seen = new Set<number>();
+  const minId = liveIds.length ? Math.min(...liveIds) : undefined;
+  const maxId = liveIds.length ? Math.max(...liveIds) : undefined;
+  return history.filter((item) => {
+    if (item.kind !== 'deleted' || item.chatId !== chatId || item.threadId === undefined
+      || (!includeOtherThreads && String(item.threadId) !== String(threadId))
+      || typeof item.originalDate !== 'number' || !Number.isFinite(item.originalDate) || !Number.isSafeInteger(item.messageId)
+      || item.messageId <= 0 || typeof item.isOutgoing !== 'boolean'
+      || typeof item.text !== 'string' || !item.text || live.has(item.messageId) || seen.has(item.messageId)) return false;
+    if (!isNewest && (minId === undefined || maxId === undefined
+      || item.messageId < minId || item.messageId > maxId)) return false;
+    seen.add(item.messageId);
+    return true;
+  }).map((item) => ({
+    id: item.messageId,
+    chatId: item.chatId,
+    date: item.originalDate!,
+    isOutgoing: item.isOutgoing!,
+    senderId: item.senderId,
+    content: { text: { text: item.text } },
+  })).sort((a, b) => a.date - b.date || a.id - b.id);
 }

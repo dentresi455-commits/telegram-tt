@@ -27,7 +27,7 @@ export function isDocumentGroup(
 
 export function groupMessages(
   messages: ApiMessage[], firstUnreadId?: number, topMessageId?: number, isChatWithSelf?: boolean, withUsers?: boolean,
-  splitBeforeMessageId?: number, withTopicSplit?: boolean,
+  splitBeforeMessageId?: number, withTopicSplit?: boolean, inlineDeletedIds?: ReadonlySet<number>,
 ) {
   const initDateGroup: MessageDateGroup = {
     originalDate: messages[0].date,
@@ -122,6 +122,7 @@ export function groupMessages(
         dateGroups.push(newDateGroup);
       } else if (
         nextMessage.id === firstUnreadId
+        || inlineDeletedIds?.has(message.id) || inlineDeletedIds?.has(nextMessage.id)
         || (splitBeforeMessageId !== undefined && getMessageOriginalId(nextMessage) === splitBeforeMessageId)
         || message.senderId !== nextMessage.senderId
         || message.isEphemeral !== nextMessage.isEphemeral

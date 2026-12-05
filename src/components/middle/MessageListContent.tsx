@@ -61,6 +61,7 @@ interface OwnProps {
   messageIds: number[];
   historyMessageIds: number[];
   messageGroups: MessageDateGroup[];
+  inlineDeletedIds?: ReadonlySet<number>;
   getContainerHeight: Signal<number | undefined>;
   isViewportNewest: boolean;
   isUnread: boolean;
@@ -145,6 +146,7 @@ const MessageListContent = ({
   messageIds,
   historyMessageIds,
   messageGroups,
+  inlineDeletedIds,
   getContainerHeight,
   isViewportNewest,
   isUnread,
@@ -380,6 +382,22 @@ const MessageListContent = ({
       senderGroupIndex,
       senderGroupsArray,
     ) => {
+      const first = senderGroup[0];
+      if (senderGroup.length === 1 && !isAlbum(first) && !isDocumentGroup(first)
+        && inlineDeletedIds?.has(first.id)) {
+        return [(
+          <div key={`local-deleted-${first.id}`}
+            className={buildClassName('sendogram-deleted-row', first.isOutgoing && 'sendogram-deleted-own')}>
+            <div className="sendogram-deleted-bubble">
+              <div className="sendogram-deleted-text" dir="auto">{first.content.text?.text}</div>
+              <div className="sendogram-deleted-meta">
+                <span className="sendogram-deleted-label">O‘chirilgan</span>
+                <span>{new Date(first.date * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+            </div>
+          </div>
+        )];
+      }
       if (
         senderGroup.length === 1
         && !isAlbum(senderGroup[0])
