@@ -1,7 +1,7 @@
 name: SendoGram Windows Desktop
 on:
   push:
-    branches: [sendogram-desktop-windows]
+    branches: [sendogram-desktop-icon-v101]
     paths:
       - 'desktop/**'
       - 'public/sendogram-icon.webp'
@@ -21,10 +21,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Prepare original SendoGram icon
+      - name: Prepare and validate transparent Windows icon
         run: |
           python -m pip install Pillow
-          python -c "from PIL import Image; from pathlib import Path; Path('desktop/assets').mkdir(parents=True, exist_ok=True); Image.open('public/sendogram-icon.webp').convert('RGBA').resize((512,512), Image.Resampling.LANCZOS).save('desktop/assets/icon.png')"
+          python desktop/prepare_icon.py
       - name: Install desktop build dependencies
         working-directory: desktop
         run: npm install --save-dev --save-exact electron@latest electron-builder@latest --no-audit --no-fund
@@ -51,5 +51,35 @@ jobs:
             desktop/dist/SendoGram-Setup.exe
             desktop/dist/SendoGram-Setup.exe.sha256
             desktop/package-lock.json
+            desktop/assets/icon.ico
+            desktop/assets/icon.png
           if-no-files-found: error
           retention-days: 30
+  publish:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SendoGram-Windows-x64
+          path: release
+      - name: Verify and publish the improved installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t installers < <(find release -name SendoGram-Setup.exe -type f)
+          mapfile -t hashes < <(find release -name SendoGram-Setup.exe.sha256 -type f)
+          test "${#installers[@]}" -eq 1
+          test "${#hashes[@]}" -eq 1
+          mkdir verified
+          cp "${installers[0]}" verified/SendoGram-Setup.exe
+          tr -d '\r' < "${hashes[0]}" > verified/SendoGram-Setup.exe.sha256
+          cd verified
+          sha256sum --check SendoGram-Setup.exe.sha256
+          gh release create desktop-v1.0.1 SendoGram-Setup.exe SendoGram-Setup.exe.sha256 --target "${GITHUB_SHA}" --title 'SendoGram Desktop 1.0.1' --notes 'Improved transparent multi-resolution Windows icon. Same app identity and user data. Unsigned Windows x64 installer.' --latest=false
+          curl --fail --location --silent --show-error --head "https://github.com/${GH_REPO}/releases/download/desktop-v1.0.1/SendoGram-Setup.exe"
