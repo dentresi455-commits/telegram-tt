@@ -33,6 +33,7 @@ import useSyncEffectWithPrevDeps from '../../hooks/useSyncEffectWithPrevDeps';
 
 import Transition from '../ui/Transition';
 import ArchivedChats from './ArchivedChats.async';
+import HiddenChatsDialog from './main/HiddenChatsDialog';
 import LeftMain from './main/LeftMain';
 import NewChat from './newChat/NewChat.async';
 import Settings from './settings/Settings.async';
@@ -594,6 +595,7 @@ function LeftColumn({
   }
 
   return (
+    <>
     <Transition
       ref={ref}
       name={resolveTransitionName('layers', animationLevel, shouldSkipHistoryAnimations)}
@@ -608,6 +610,8 @@ function LeftColumn({
     >
       {renderContent}
     </Transition>
+    {currentUserId && <HiddenChatsDialog key={currentUserId} accountId={currentUserId} />}
+    </>
   );
 }
 
