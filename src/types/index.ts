@@ -328,6 +328,7 @@ export enum SettingsScreens {
   Passkeys,
   KeyboardShortcuts,
   SendoGram,
+  SendoGramAbout,
 }
 
 export type StickerSetOrReactionsSetOrRecent = Pick<ApiStickerSet, (

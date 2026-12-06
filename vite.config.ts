@@ -186,6 +186,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
 
   setViteEnv({
     TG_APP_ENV: appEnv,
+    TG_SENDOGRAM_BUILD: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14),
     TG_APP_NAME: env.APP_NAME || '',
     TG_APP_TITLE: appTitle,
     TG_PUBLIC_URL: baseUrl,

@@ -92,6 +92,8 @@ const SettingsHeader = ({
         return <h3>{lang('DataSettings')}</h3>;
       case SettingsScreens.SendoGram:
         return <h3>SendoGram sozlamalari</h3>;
+      case SettingsScreens.SendoGramAbout:
+        return <h3>Dastur haqida</h3>;
       case SettingsScreens.Privacy:
         return <h3>{lang('PrivacySettings')}</h3>;
       case SettingsScreens.AutoDeleteMessages:
