@@ -2,7 +2,7 @@
   position: absolute;
   z-index: 40;
   inset: 1rem 0 1rem 1rem;
-  grid-area: 1 / 1;
+  grid-area: 1 / 1 / 2 / 2;
   border-radius: var(--border-radius-island);
   display: flex;
   flex-direction: column;
@@ -14,7 +14,7 @@
   // Overlay only the existing left column, never the message pane.
   @media (min-width: 926px) {
     #Main.folders-sidebar-visible & {
-      grid-column: 2;
+      grid-column: 2 / 3;
       left: 0.5rem;
     }
   }

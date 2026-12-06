@@ -75,12 +75,6 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
       const global = getGlobal();
       if (!detail || detail.accountId !== accountId || global.currentUserId !== accountId
         || global.passcode.isScreenLocked) return;
-      // Returning to an already unlocked private list never asks for the PIN again.
-      if (!detail.chatId && isHiddenVaultUnlocked(accountId) && !getPermittedHiddenChat(accountId)) {
-        setRequest(detail);
-        setIsUnlocked(true);
-        return;
-      }
       handleClose();
       setRequest(detail);
     }
