@@ -41,6 +41,7 @@ import SettingsNotifications from './SettingsNotifications';
 import SettingsPasskeys from './SettingsPasskeys';
 import SettingsPerformance from './SettingsPerformance';
 import SettingsPrivacy from './SettingsPrivacy';
+import SendoGramSettings from './SendoGramPrivacy';
 import SettingsPrivacyBlockedUsers from './SettingsPrivacyBlockedUsers';
 import SettingsPrivacyVisibility from './SettingsPrivacyVisibility';
 import SettingsPrivacyVisibilityExceptionList from './SettingsPrivacyVisibilityExceptionList';
@@ -334,6 +335,8 @@ const Settings = ({
         return (
           <SettingsDataStorage isActive={isScreenActive} onReset={handleReset} />
         );
+      case SettingsScreens.SendoGram:
+        return <SendoGramSettings isActive={isScreenActive} onReset={handleReset} />;
       case SettingsScreens.Privacy:
         return (
           <SettingsPrivacy
