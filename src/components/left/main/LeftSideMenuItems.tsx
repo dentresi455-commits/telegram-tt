@@ -105,6 +105,8 @@ const LeftSideMenuItems = ({
     ? (animationLevel === ANIMATION_LEVEL_MAX ? 'max' : 'mid') : 'min';
 
   const withOtherVersions = !IS_TAURI && (window.location.hostname === PRODUCTION_HOSTNAME || IS_TEST);
+  const canDownloadWindowsDesktop = !IS_TAURI && /Windows NT/i.test(navigator.userAgent)
+    && !/Electron/i.test(navigator.userAgent);
 
   const archivedUnreadChatsCount = useFolderManagerForUnreadCounters()[ARCHIVED_FOLDER_ID]?.chatsCount || 0;
 
@@ -299,14 +301,23 @@ const LeftSideMenuItems = ({
                 {lang('MenuSwitchToK')}
               </MenuItem>
             )}
-            {canInstall && (
+            {canDownloadWindowsDesktop ? (
+              <MenuItem
+                icon="install"
+                href="https://github.com/dentresi455-commits/telegram-tt/releases/download/desktop-v1.0.0/SendoGram-Setup.exe"
+                download="SendoGram-Setup.exe"
+                testId="main-menu-install-desktop"
+              >
+                {lang('MenuInstallApp')} (Windows)
+              </MenuItem>
+            ) : (canInstall && (
               <MenuItem
                 icon="install"
                 onClick={getPromptInstall()}
               >
                 {lang('MenuInstallApp')}
               </MenuItem>
-            )}
+            ))}
           </>
         )}
       >
