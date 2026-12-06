@@ -1,14 +1,52 @@
 .HiddenChatsPage {
   position: absolute;
   z-index: 40;
-  inset: 0;
+  inset: 1rem 0 1rem 1rem;
+  grid-area: 1 / 1 / 2 / 2;
+  border-radius: var(--border-radius-island);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--color-background);
   color: var(--color-text);
   animation: hidden-chats-enter 180ms ease-out;
-  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+
+  // Overlay only the existing left column, never the message pane.
+  @media (min-width: 926px) {
+    #Main.folders-sidebar-visible & {
+      grid-column: 2 / 3;
+      left: 0.5rem;
+    }
+  }
+
+  @media (max-width: 925px) {
+    inset: 1rem auto 1rem 1rem;
+    width: 26.5rem;
+    max-width: calc(100% - 2rem);
+    transition: transform var(--layer-transition), visibility 0s;
+
+    #Main.folders-sidebar-visible & {
+      left: calc(var(--folders-sidebar-width) + 1.5rem);
+    }
+
+    &.hidden-chats-sidebar-closed {
+      transform: translate3d(calc(-100% - 2rem - var(--folders-sidebar-width, 0px)), 0, 0);
+      visibility: hidden;
+      pointer-events: none;
+      animation: none;
+    }
+  }
+
+  @media (max-width: 600px) {
+    inset: 0 0 0 env(safe-area-inset-left, 0px);
+    width: auto;
+    max-width: none;
+    border-radius: 0;
+    #Main.folders-sidebar-visible & {
+      left: env(safe-area-inset-left, 0px);
+    }
+  }
+  padding-inline-end: env(safe-area-inset-right, 0px);
 
   .hidden-chats-header {
     display: grid;

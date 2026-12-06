@@ -7,17 +7,23 @@ import type { GlobalState } from '../global/types';
 
 const selectAccount = (global: GlobalState) => global.currentUserId;
 
-export default function useHiddenChatIds() {
-  const accountId = useSelector(selectAccount);
+export default function useHiddenChatIds(requestedAccountId?: string) {
+  const currentAccountId = useSelector(selectAccount);
+  const accountId = requestedAccountId || currentAccountId;
   const [version, setVersion] = useState(0);
   useEffect(() => {
     const refresh = () => setVersion((value) => value + 1);
     window.addEventListener(HIDDEN_CHATS_CHANGED, refresh);
-    window.addEventListener('storage', refresh);
+    function onStorage(event: StorageEvent) {
+      if (event.key === null || event.key === 'sendogram:hidden-chats:v1:' + accountId) refresh();
+    }
+    window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener(HIDDEN_CHATS_CHANGED, refresh);
-      window.removeEventListener('storage', refresh);
+      window.removeEventListener('storage', onStorage);
     };
-  }, []);
-  return useMemo(() => new Set(getHiddenChatIds(accountId)), [accountId, version]);
+  }, [accountId]);
+  // A stale row or screen from the previous account must never render its hidden IDs.
+  return useMemo(() => new Set(accountId === currentAccountId ? getHiddenChatIds(accountId) : []),
+    [accountId, currentAccountId, version]);
 }
