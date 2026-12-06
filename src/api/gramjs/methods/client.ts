@@ -26,6 +26,8 @@ import {
 } from '../../../config';
 import { getSafeMimeType } from '../../../util/media/safeMimeType';
 import { pause } from '../../../util/schedulers';
+import { hasUsableSessionData } from '../../../util/sessionPersistence';
+import { isTerminalSessionError, getSessionRetryDelay } from '../helpers/sessionRecovery';
 import { buildWebPage } from '../apiBuilders/messageContent';
 import {
   buildApiMessage,
@@ -97,6 +99,7 @@ const CHAT_ABORT_CONTROLLERS = new Map<string, ChatAbortController>();
 const ABORT_CONTROLLERS = new Map<string, AbortController>();
 
 let client: TelegramClient;
+let initializationGeneration = 0;
 let currentUserId: string | undefined;
 
 export function setLanguageCode({ langCode }: { langCode: string }) {
@@ -116,7 +119,15 @@ export async function init(initialArgs: ApiInitialArgs, onConnected?: NoneToVoid
     hasPasskeySupport, webAuthUserId,
   } = initialArgs;
 
-  const session = new sessions.CallbackSession(sessionData, onSessionUpdate);
+  const generation = ++initializationGeneration;
+  const hasStoredAuthKey = hasUsableSessionData(sessionData);
+  let isAuthorized = false;
+  const session = new sessions.CallbackSession(sessionData, (snapshot) => {
+    // Only persist snapshots from the current, successfully authorized client.
+    if (generation === initializationGeneration && isAuthorized && hasUsableSessionData(snapshot)) {
+      onSessionUpdate(snapshot);
+    }
+  });
 
   (self as any).isWebmSupported = isWebmSupported;
 
@@ -138,6 +149,7 @@ export async function init(initialArgs: ApiInitialArgs, onConnected?: NoneToVoid
     isTestServerRequested,
   });
 
+  const initializingClient = client;
   client.addEventHandler(handleGramJsUpdate, gramJsUpdateEventBuilder);
 
   try {
@@ -149,36 +161,65 @@ export async function init(initialArgs: ApiInitialArgs, onConnected?: NoneToVoid
       (self as any).GramJs = GramJs;
     }
 
-    try {
-      client.setPingCallback(getDifference);
-      await client.start({
-        phoneNumber: onRequestPhoneNumber,
-        phoneCode: onRequestCode,
-        password: onRequestPassword,
-        firstAndLastNames: onRequestRegistration,
-        onPasskeyOption,
-        qrCode: onRequestQrCode,
-        onError: onAuthError,
-        initialMethod: platform === 'iOS' || platform === 'Android' ? 'phoneNumber' : 'qrCode',
-        shouldThrowIfUnauthorized: Object.values(sessionData?.keys || {}).length > 0,
-        webAuthToken,
-        webAuthUserId,
-        webAuthTokenFailed: onWebAuthTokenFailed,
-        accountIds,
-        hasPasskeySupport,
-      }, onConnected);
-    } catch (err: any) {
-      // eslint-disable-next-line no-console
-      console.error(err);
+    initializingClient.setPingCallback(getDifference);
+    let attempt = 0;
+    while (generation === initializationGeneration) {
+      try {
+        await initializingClient.start({
+          phoneNumber: onRequestPhoneNumber,
+          phoneCode: onRequestCode,
+          password: onRequestPassword,
+          firstAndLastNames: onRequestRegistration,
+          onPasskeyOption,
+          qrCode: onRequestQrCode,
+          onError: onAuthError,
+          initialMethod: platform === 'iOS' || platform === 'Android' ? 'phoneNumber' : 'qrCode',
+          shouldThrowIfUnauthorized: hasStoredAuthKey,
+          webAuthToken,
+          webAuthUserId,
+          webAuthTokenFailed: onWebAuthTokenFailed,
+          accountIds,
+          hasPasskeySupport,
+        }, onConnected);
+        break;
+      } catch (err: unknown) {
+        if (generation !== initializationGeneration) return;
 
-      if (err.message !== 'Disconnect' && err.message !== 'Cannot send requests while disconnected') {
+        // Never treat an ordinary transport failure as server-side session revocation.
+        if (isTerminalSessionError(err)) {
+          sendApiUpdate({
+            '@type': 'updateConnectionState',
+            connectionState: 'connectionStateBroken',
+          });
+          return;
+        }
+
+        // Fresh login must not silently retry a one-time authorization token or code.
+        if (!hasStoredAuthKey) {
+          if (err instanceof Error && (err.message === 'Disconnect'
+            || err.message === 'Cannot send requests while disconnected')) return;
+          sendApiUpdate({
+            '@type': 'updateConnectionState',
+            connectionState: 'connectionStateBroken',
+          });
+          return;
+        }
+
         sendApiUpdate({
           '@type': 'updateConnectionState',
-          connectionState: 'connectionStateBroken',
+          connectionState: 'connectionStateConnecting',
         });
-
-        return;
+        await pause(getSessionRetryDelay(attempt++));
       }
+    }
+
+    if (generation !== initializationGeneration) return;
+    isAuthorized = true;
+    if (attempt && initializingClient.isConnected()) {
+      sendApiUpdate({
+        '@type': 'updateConnectionState',
+        connectionState: 'connectionStateReady',
+      });
     }
 
     if (DEBUG) {
@@ -188,7 +229,8 @@ export async function init(initialArgs: ApiInitialArgs, onConnected?: NoneToVoid
     }
 
     onAuthReady();
-    onSessionUpdate(session.getSessionData());
+    const snapshot = session.getSessionData();
+    if (hasUsableSessionData(snapshot)) onSessionUpdate(snapshot);
     sendApiUpdate({ '@type': 'updateApiReady' });
 
     initUpdatesManager(invokeRequest);
@@ -209,6 +251,7 @@ export function setIsPremium({ isPremium }: { isPremium: boolean }) {
 
 const LOG_OUT_TIMEOUT = 2500;
 export async function destroy(noLogOut = false, noClearLocalDb = false) {
+  initializationGeneration++;
   if (!noLogOut && client.isConnected()) {
     await Promise.race([
       invokeRequest(new GramJs.auth.LogOut()),
