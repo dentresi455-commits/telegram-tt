@@ -28,6 +28,8 @@ import {
   PUSH_KEY_LENGTH, PUSH_REGISTRATION_LOCK, PUSH_STATE_KEY, readPushState,
 } from './push';
 import { pause } from './schedulers';
+import { getHiddenChatIds, isHiddenChat, isHiddenVaultUnlocked, setChatHidden } from './sendogramHiddenChats';
+import { setHiddenPushRules, shouldSuppressHiddenPush } from './sendogramHiddenPush';
 
 const REGISTRATION_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const RETRY_INTERVAL_MS = 60 * 1000;
@@ -298,6 +300,11 @@ async function preparePushRegistrations(previous: PushState | undefined, hasPass
       registrationRetry: oldAccount?.isEnabled === isEnabled ? oldAccount.registrationRetry
         : isEnabled && shouldHidePreviews && isKnownUnregistered ? buildPendingRetry(keyId) : undefined,
     };
+
+    // Publish rules before a new push identity becomes active, including when the app passcode changes.
+    await navigator.locks.request(PUSH_DISPLAY_LOCK, async () => {
+      await setHiddenPushRules(account.userHash, getHiddenChatIds(session!.userId));
+    });
 
     registrations.push({
       account,
@@ -866,6 +873,7 @@ async function decryptPush(payload: string) {
 }
 
 function openPushTarget(target: PushNotification) {
+  if (isHiddenChat(getGlobal().currentUserId, target.chatId)) return;
   const actions = getActions();
   const tabId = getCurrentTabId();
 
@@ -925,4 +933,45 @@ function canHandlePush() {
     && (!global.passcode.hasPasscode || Boolean(getDek()))
     && global.connectionState === 'connectionStateReady'
     && selectTabState(global, getCurrentTabId())?.uiReadyState === 2;
+}
+
+
+// Keep the worker's device-local suppression index in sync before revealing success to the UI.
+export async function changeHiddenChatWithPushRules(accountId: string, chatId: string, hidden: boolean) {
+  if (getGlobal().currentUserId !== accountId || !isHiddenVaultUnlocked(accountId)) return false;
+  if (IS_TAURI || !('serviceWorker' in navigator) || !navigator.locks) {
+    return setChatHidden(accountId, chatId, hidden);
+  }
+  const session = loadSlotSession(CURRENT_SLOT);
+  if (!session?.userId || session.userId !== accountId) return false;
+  const userHash = await hashPushValue(accountId);
+  const keyId = session.pushKey ? await getPushKeyId(base64UrlToBuffer(session.pushKey)) : undefined;
+  return navigator.locks.request(PUSH_DISPLAY_LOCK, async () => {
+    if (getGlobal().currentUserId !== accountId || !isHiddenVaultUnlocked(accountId)) return false;
+    const state = await readPushState();
+    const active = state?.accounts[CURRENT_SLOT];
+    const identities = new Set([userHash, ...(keyId ? [keyId] : [])]);
+    if (active && (active.userHash === userHash || active.userHash === keyId)) identities.add(active.userHash);
+    const oldIds = getHiddenChatIds(accountId);
+    const nextIds = new Set(oldIds);
+    if (hidden) nextIds.add(chatId);
+    else nextIds.delete(chatId);
+    // Fail without marking the chat hidden if worker protection cannot be persisted.
+    for (const identity of identities) await setHiddenPushRules(identity, Array.from(nextIds));
+    if (getGlobal().currentUserId !== accountId || !setChatHidden(accountId, chatId, hidden)) {
+      for (const identity of identities) await setHiddenPushRules(identity, getHiddenChatIds(accountId));
+      return false;
+    }
+    if (hidden) {
+      try {
+        const worker = await navigator.serviceWorker.getRegistration();
+        const notifications = await worker?.getNotifications();
+        for (const notification of notifications || []) {
+          if (identities.has(notification.data?.userHash)
+            && await shouldSuppressHiddenPush(notification.data.userHash, notification.data.chatId)) notification.close();
+        }
+      } catch { /* Stored rules still prevent subsequent notifications. */ }
+    }
+    return true;
+  });
 }

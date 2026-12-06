@@ -2,9 +2,10 @@ import { memo, useEffect, useState } from '../../../lib/teact/teact';
 import { getActions, getGlobal } from '../../../global';
 
 import { selectCurrentMessageList, selectTabState } from '../../../global/selectors';
+import { changeHiddenChatWithPushRules } from '../../../util/pushNotifications';
 import {
   canOpenHiddenChat, createHiddenPin, getHiddenChatIds, getPermittedHiddenChat, hasHiddenPin, HIDDEN_CHATS_REQUEST,
-  isHiddenChat, isHiddenVaultUnlocked, lockHiddenChats, permitHiddenChat, setChatHidden, unlockHiddenChats,
+  isHiddenChat, isHiddenVaultUnlocked, lockHiddenChats, permitHiddenChat, unlockHiddenChats,
 } from '../../../util/sendogramHiddenChats';
 
 import useSelector from '../../../hooks/data/useSelector';
@@ -17,7 +18,7 @@ import Modal from '../../ui/Modal';
 type Request = { accountId: string; chatId?: string };
 
 function HiddenChatsDialog({ accountId }: { accountId: string }) {
-  const { openChat, closeForumPanel, closeCommunityPanel } = getActions();
+  const { openChat, closeForumPanel, closeCommunityPanel, closeQuickPreview } = getActions();
   const currentChatId = useSelector(selectCurrentChatId);
   const isScreenLocked = useSelector(selectLocked);
   const [request, setRequest] = useState<Request>();
@@ -41,6 +42,7 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
   function closeProtectedChat() {
     const global = getGlobal();
     const id = selectCurrentMessageList(global)?.chatId;
+    closeQuickPreview();
     if (isHiddenChat(accountId, id)) {
       openChat({ id: undefined, shouldReplaceHistory: true });
       closeForumPanel();
@@ -114,7 +116,7 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
         if (selectCurrentMessageList(global)?.chatId === id) {
           openChat({ id: undefined, shouldReplaceHistory: true });
         }
-        if (!setChatHidden(accountId, id, true)) {
+        if (!await changeHiddenChatWithPushRules(accountId, id, true)) {
           setError('Chatni yashirib bo‘lmadi.');
           return;
         }
@@ -136,11 +138,15 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
     resetDialog();
   }
 
-  function restoreHidden(id: string) {
+  async function restoreHidden(id: string) {
+    if (isBusy) return;
+    setIsBusy(true);
     try {
-      if (setChatHidden(accountId, id, false)) setHiddenIds(getHiddenChatIds(accountId));
+      if (await changeHiddenChatWithPushRules(accountId, id, false)) setHiddenIds(getHiddenChatIds(accountId));
     } catch {
       setError('Chatni qaytarib bo‘lmadi.');
+    } finally {
+      setIsBusy(false);
     }
   }
 
@@ -161,7 +167,7 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
                   <div key={id}>
                     <Row before={<RowIcon name="lock-filled" color="purple" />} title={title}
                       dividerInset={RowDividerInset.IconCompact} onClick={() => openHidden(id)} />
-                    <Button fluid color="translucent" size="smaller" onClick={() => restoreHidden(id)}>Yashirishni bekor qilish</Button>
+                    <Button fluid color="translucent" size="smaller" disabled={isBusy} onClick={() => void restoreHidden(id)}>Yashirishni bekor qilish</Button>
                   </div>
                 );
               })}
@@ -174,7 +180,7 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
           <p>{isSetup
             ? '6 raqamli PIN-kod yarating. Keyin qidiruv belgisiga ketma-ket uch marta bosib, PIN orqali kiring.'
             : 'Davom etish uchun maxsus PIN-kodni kiriting.'}</p>
-          <p className="settings-item-description">PIN faqat ushbu qurilmada ishlaydi. Telegram xabarlari alohida shifrlanmaydi.</p>
+          <p className="settings-item-description">PIN faqat ushbu qurilmada ishlaydi. Telegram xabarlari alohida shifrlanmaydi. Manzili aniqlanmaydigan fon bildirishnomalari ham vaqtincha yashirilishi mumkin.</p>
           <input className="form-control" type="password" inputMode="numeric" autoComplete="off"
             aria-label="PIN-kod" placeholder="PIN-kod" maxLength={6} value={pin} disabled={isBusy}
             onInput={(event: React.ChangeEvent<HTMLInputElement>) => setPin(event.currentTarget.value.replace(/\D/g, '').slice(0, 6))} />
