@@ -1,6 +1,6 @@
 import type { ElementRef } from '@teact';
 import { memo, useEffect, useRef, useState } from '@teact';
-import { getActions, withGlobal } from '../../global';
+import { getActions, getGlobal, withGlobal } from '../../global';
 
 import type { ApiChat, ApiChatBannedRights, ApiInputDraftReplyInfo, ApiThemeSettings, ApiTopic } from '../../api/types';
 import type { ActiveEmojiInteraction, AnimationLevel, MessageListType, ThemeKey, ThreadId } from '../../types';
@@ -64,6 +64,7 @@ import captureEscKeyListener from '../../util/captureEscKeyListener';
 import { waitForTransitionEnd } from '../../util/cssAnimationEndListeners';
 import { isUserId } from '../../util/entities/ids';
 import { resolveTransitionName } from '../../util/resolveTransitionName';
+import { canOpenHiddenChat } from '../../util/sendogramHiddenChats';
 import getHasMiddleFooter, { getHasFooterActionBar } from './helpers/getHasMiddleFooter';
 import { measureFooterContentHeight, syncMessageListBottomReserve } from './helpers/messageListReserves';
 
@@ -72,6 +73,7 @@ import useChatTheme from '../../hooks/useChatTheme';
 import useDebouncedCallback from '../../hooks/useDebouncedCallback';
 import useForceUpdate from '../../hooks/useForceUpdate';
 import useHistoryBack from '../../hooks/useHistoryBack';
+import useHiddenChatIds from '../../hooks/useHiddenChatIds';
 import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
 import usePrevDuringAnimation from '../../hooks/usePrevDuringAnimation';
@@ -278,7 +280,10 @@ function MiddleColumn({
 
   const closeAnimationDuration = isMobile ? LAYER_ANIMATION_DURATION_MS : undefined;
 
+  const hiddenIds = useHiddenChatIds();
   const renderingChatId = usePrevDuringAnimation(chatId, closeAnimationDuration);
+  const isHiddenContentLocked = Boolean(renderingChatId && hiddenIds.has(renderingChatId)
+    && !canOpenHiddenChat(getGlobal().currentUserId, renderingChatId));
   const renderingThreadId = usePrevDuringAnimation(threadId, closeAnimationDuration);
   const renderingMessageListType = usePrevDuringAnimation(messageListType, closeAnimationDuration);
   const renderingCanSubscribe = usePrevDuringAnimation(canSubscribe, closeAnimationDuration);
@@ -599,7 +604,7 @@ function MiddleColumn({
         isHidden={hasActiveMiddleSearch || isRichInputExpanded || (isTablet && isLeftColumnShown)}
         onPaneStateChange={onPlayerPaneStateChange}
       />
-      {Boolean(renderingChatId && renderingThreadId) && (
+      {Boolean(renderingChatId && renderingThreadId) && !isHiddenContentLocked && (
         <>
           <div className="messages-layout" onDragEnter={renderingCanPost ? handleDragEnter : undefined}>
             <MiddleHeader

@@ -4,6 +4,7 @@ import { MAIN_THREAD_ID } from '../../../api/types';
 
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { createMessageHashUrl } from '../../../util/routing';
+import { isHiddenChat } from '../../../util/sendogramHiddenChats';
 import { addActionHandler, execAfterActions, getGlobal, setGlobal } from '../../index';
 import {
   closeMiddleSearch,
@@ -117,6 +118,7 @@ addActionHandler('processOpenChatOrThread', (global, actions, payload): ActionRe
 
 addActionHandler('openChatInNewTab', (global, actions, payload): ActionReturnType => {
   const { chatId, threadId = MAIN_THREAD_ID } = payload;
+  if (isHiddenChat(global.currentUserId, chatId)) return;
 
   const hashUrl = createMessageHashUrl(chatId, 'thread', threadId);
 

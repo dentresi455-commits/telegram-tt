@@ -89,6 +89,7 @@ export function lockHiddenChats() {
   lockEpoch++;
   unlockedAccount = undefined;
   permittedChat = undefined;
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(HIDDEN_CHATS_CHANGED));
 }
 
 export function isHiddenVaultUnlocked(accountId: string) {
@@ -159,6 +160,7 @@ export function setChatHidden(accountId: string, chatId: string, hidden: boolean
 export function permitHiddenChat(accountId: string, chatId: string) {
   if (!isHiddenVaultUnlocked(accountId) || !isHiddenChat(accountId, chatId)) return false;
   permittedChat = chatId;
+  window.dispatchEvent(new Event(HIDDEN_CHATS_CHANGED));
   return true;
 }
 
