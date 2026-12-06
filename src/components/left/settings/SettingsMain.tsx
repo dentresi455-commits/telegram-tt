@@ -28,6 +28,7 @@ import Island from '../../gili/layout/Island';
 import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 
 import SendoGramSendConfirmation from './SendoGramSendConfirmation';
+import SendoGramTasks from './SendoGramTasks';
 
 import styles from './SettingsMain.module.scss';
 
@@ -114,7 +115,24 @@ const SettingsMain = ({
         )}
       </div>
       <div className={styles.menuSection}>
-        {currentUserId && <SendoGramSendConfirmation accountId={currentUserId} />}
+        {currentUserId && <SendoGramSendConfirmation key={currentUserId} accountId={currentUserId} />}
+        {currentUserId && (
+          <Island>
+            <SendoGramTasks key={currentUserId} accountId={currentUserId} />
+            <Row
+              before={<RowIcon name="lock-filled" color="gray" />}
+              title={lang.rawCode?.startsWith('uz') ? 'Maxfiylik va himoya' : 'Privacy and protection'}
+              dividerInset={RowDividerInset.IconCompact}
+              onClick={() => openSettingsScreen({ screen: SettingsScreens.Privacy })}
+            />
+            <Row
+              before={<RowIcon name="web-filled" color="purple" />}
+              title={lang.rawCode?.startsWith('uz') ? 'Til va tarjima' : 'Language and translation'}
+              dividerInset={RowDividerInset.IconCompact}
+              onClick={() => openSettingsScreen({ screen: SettingsScreens.Language })}
+            />
+          </Island>
+        )}
         {isWalletAvailable && (
           <Island>
             <Row
