@@ -55,3 +55,18 @@
     opacity: 1;
   }
 }
+
+.disappearingMedia {
+  display: block;
+  max-width: 92%;
+  max-height: 78%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.privateStatus {
+  padding: 1rem;
+  color: white;
+  text-align: center;
+}
