@@ -169,6 +169,15 @@ const SettingsMain = ({
           />
 
           <Row
+            before={<RowIcon name="settings-filled" color="purple" />}
+            title="SendoGram sozlamalari"
+            subtitle="Maxfiylik va qo‘shimcha imkoniyatlar"
+            dividerInset={RowDividerInset.IconCompact}
+            onClick={() => openSettingsScreen({ screen: SettingsScreens.SendoGram })}
+            testId="settings-sendogram"
+          />
+
+          <Row
             before={<RowIcon name="piechart-filled" color="green" />}
             title={lang('DataSettings')}
             subtitle={lang('SettingsDataDesc')}
