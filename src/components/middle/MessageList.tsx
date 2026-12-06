@@ -582,15 +582,19 @@ const MessageList = ({
 
   useNativeCopySelectedMessages(isActive, chatId, threadId, type, copyMessagesByIds);
 
+  // The locally saved history can be the only remaining content after deleting
+  // the last live message, including after switching between accounts.
+  const canShowLocalHistory = areMessagesLoaded
+    || Boolean(isChatLoaded && isSynced && !lastMessage && isViewportNewest);
   const inlineDeletedMessages = useMemo(() => {
-    if (!areMessagesLoaded || type !== 'thread' || isQuickPreview || isChatProtected || isSavedDialog
+    if (!canShowLocalHistory || type !== 'thread' || isQuickPreview || isChatProtected || isSavedDialog
       || !currentUserId || localHistory.accountId !== currentUserId || localHistory.chatId !== chatId
       || (isForum && threadId === MAIN_THREAD_ID)) return [];
     return selectInlineDeletedMessages(
       localHistory.items, chatId, threadId, !isForum && threadId === MAIN_THREAD_ID,
       (renderMessageIds || []).filter((id) => !isLocalMessageId(id)), Boolean(isViewportNewest),
     );
-  }, [areMessagesLoaded, type, isQuickPreview, isChatProtected, isSavedDialog, currentUserId,
+  }, [canShowLocalHistory, type, isQuickPreview, isChatProtected, isSavedDialog, currentUserId,
     localHistory, isForum, chatId, threadId, renderMessageIds, isViewportNewest]);
   const inlineDeletedIds = useMemo(() => new Set(inlineDeletedMessages.map(({ id }) => id)), [inlineDeletedMessages]);
 

@@ -1,0 +1,23 @@
+name: SendoGram local history regression
+on:
+  push:
+    branches: [fix/sendogram-local-history-display]
+    paths: ['src/util/sendogramPrivacy.test.ts', 'src/components/middle/MessageList.tsx', '.github/workflows/sendogram-history-regression.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: npm ci
+      - name: Test local history in isolated browser-like storage environment
+        run: |
+          printf '%s\n' "import { defineConfig } from 'vitest/config';" "export default defineConfig({ test: { environment: 'jsdom' } });" > vitest.sendogram-history.config.mts
+          npx --no-install vitest run --config vitest.sendogram-history.config.mts src/util/sendogramPrivacy.test.ts
