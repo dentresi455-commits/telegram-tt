@@ -2055,7 +2055,10 @@ const Composer = ({
       const originalInput = getRichMessage();
       const originalAccount = currentUserId;
       pendingSendoGramSendRef.current = () => {
-        if (getGlobal().currentUserId !== originalAccount || getRichMessage() !== originalInput) return;
+        const global = getGlobal();
+        if (global.currentUserId !== originalAccount || getRichMessage() !== originalInput
+          || !selectIsForCurrentMessageList(global, chatId, threadId, messageListType)
+          || !isSendConfirmationEnabled(originalAccount)) return;
         send();
       };
       setIsSendoGramSendConfirmationOpen(true);
@@ -3899,6 +3902,7 @@ const Composer = ({
         title={lang.rawCode?.startsWith('uz') ? 'Xabar yuborilsinmi?' : 'Send message?'}
         text={lang.rawCode?.startsWith('uz') ? 'Xabarni yuborishni tasdiqlang.' : 'Confirm before sending this message.'}
         confirmLabel={lang.rawCode?.startsWith('uz') ? 'Yuborish' : 'Send'}
+        cancelLabel={lang.rawCode?.startsWith('uz') ? 'Bekor qilish' : 'Cancel'}
         confirmHandler={confirmSendoGramSend}
         onClose={closeSendoGramSendConfirmation}
       />
