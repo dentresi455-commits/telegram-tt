@@ -27,6 +27,8 @@ import ProfileInfo from '../../common/profile/ProfileInfo';
 import Island from '../../gili/layout/Island';
 import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 
+import SendoGramSendConfirmation from './SendoGramSendConfirmation';
+
 import styles from './SettingsMain.module.scss';
 
 type OwnProps = {
@@ -112,6 +114,7 @@ const SettingsMain = ({
         )}
       </div>
       <div className={styles.menuSection}>
+        {currentUserId && <SendoGramSendConfirmation accountId={currentUserId} />}
         {isWalletAvailable && (
           <Island>
             <Row
