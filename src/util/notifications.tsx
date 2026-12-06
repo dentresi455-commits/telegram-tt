@@ -40,6 +40,7 @@ import { callApi } from '../api/gramjs';
 import { IS_TAURI } from './browser/globalEnvironment';
 import { IS_SERVICE_WORKER_SUPPORTED, IS_TOUCH_ENV } from './browser/windowEnvironment';
 import jsxToHtml from './element/jsxToHtml';
+import { isHiddenChat } from './sendogramHiddenChats';
 import { buildCollectionByKey } from './iteratees';
 import { getTranslationFn } from './localization';
 import * as mediaLoader from './mediaLoader';
@@ -337,6 +338,7 @@ export async function notifyAboutMessage({
   isReaction = false,
 }: { chat: ApiChat; message: Partial<ApiMessage>; isReaction?: boolean }) {
   const global = getGlobal();
+  if (isHiddenChat(global.currentUserId, chat.id)) return;
   const { hasWebNotifications } = selectSettingsKeys(global);
   if (!checkIfShouldNotify(chat, message)) return;
   const isChatSilent = getIsChatSilent(
@@ -382,6 +384,8 @@ export async function notifyAboutMessage({
 
   // A hidden touch page doesn't claim pushes, and encrypted ones can't be matched to a local notification
   if (identity?.isPushEncrypted && IS_TOUCH_ENV && document.hidden) return;
+
+  if (isHiddenChat(getGlobal().currentUserId, chat.id)) return;
 
   if (identity) {
     // notify service worker about new message notification
