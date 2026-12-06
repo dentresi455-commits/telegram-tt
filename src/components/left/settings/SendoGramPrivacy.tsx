@@ -1,10 +1,12 @@
 import { memo, useEffect, useState } from '../../../lib/teact/teact';
-import { getActions } from '../../../global';
+import { getActions, withGlobal } from '../../../global';
 
 import type { PrivacyKey } from '../../../util/sendogramPrivacy';
 import {
   getPrivacyOptions, PRIVACY_CHANGED_EVENT, privacyEnabled, savePrivacyOption,
 } from '../../../util/sendogramPrivacy';
+
+import useHistoryBack from '../../../hooks/useHistoryBack';
 
 import Island, { IslandTitle } from '../../gili/layout/Island';
 import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
@@ -44,7 +46,7 @@ const SendoGramPrivacy = ({ accountId }: { accountId: string; chatId?: string })
 
   return (
     <>
-      <IslandTitle>SendoGram — Maxfiylik</IslandTitle>
+      <IslandTitle>Maxfiylik</IslandTitle>
       <Island>
         {OPTIONS.map(({ key, label, icon, color }) => {
           const isGhostOption = key === 'hideOnline' || key === 'hideTyping' || key === 'hideRead';
@@ -72,4 +74,25 @@ const SendoGramPrivacy = ({ accountId }: { accountId: string; chatId?: string })
   );
 };
 
-export default memo(SendoGramPrivacy);
+type OwnProps = {
+  isActive?: boolean;
+  onReset: () => void;
+};
+
+type StateProps = {
+  currentUserId?: string;
+};
+
+const SendoGramSettings = ({ isActive, onReset, currentUserId }: OwnProps & StateProps) => {
+  useHistoryBack({ isActive, onBack: onReset });
+
+  return (
+    <div className="settings-content custom-scroll" data-testid="sendogram-settings-content">
+      {currentUserId && <SendoGramPrivacy key={currentUserId} accountId={currentUserId} />}
+    </div>
+  );
+};
+
+export default memo(withGlobal<OwnProps>(
+  (global): StateProps => ({ currentUserId: global.currentUserId }),
+)(SendoGramSettings));
