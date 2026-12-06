@@ -448,23 +448,19 @@ export async function openDisappearingMedia({ chat, messageId }: { chat: ApiChat
       || getApiChatIdFromMtpPeer(message.peerId) !== chat.id || currentUserId !== accountId) return undefined;
 
     const media = message.media;
-    if (!(media instanceof GramJs.MessageMediaPhoto) && !(media instanceof GramJs.MessageMediaDocument)) {
-      return undefined;
-    }
+    // SendoGram deliberately does not open expiring photos. Return before download or read acknowledgement.
+    if (!(media instanceof GramJs.MessageMediaDocument)) return undefined;
     const ttlSeconds = media.ttlSeconds;
     if (!ttlSeconds || ttlSeconds < 0 || ttlSeconds > MAX_INT_32) return undefined;
-    const photo = media instanceof GramJs.MessageMediaPhoto && media.photo instanceof GramJs.Photo
-      ? media.photo : undefined;
-    const video = media instanceof GramJs.MessageMediaDocument && !media.round && !media.voice
+    const video = !media.round && !media.voice
       && media.document instanceof GramJs.Document && media.document.mimeType.startsWith('video/')
       ? media.document : undefined;
-    const entity = photo || video;
-    if (!entity) return undefined;
+    if (!video) return undefined;
 
-    const type = photo ? 'photo' as const : 'video' as const;
-    const mimeType = getSafeMimeType(photo ? 'image/jpeg' : video!.mimeType);
+    const type = 'video' as const;
+    const mimeType = getSafeMimeType(video.mimeType);
     if (mimeType === 'application/octet-stream') return undefined;
-    const data = await client.downloadMedia(entity, { workers: DOWNLOAD_WORKERS });
+    const data = await client.downloadMedia(video, { workers: DOWNLOAD_WORKERS });
     if (!data || currentUserId !== accountId) return undefined;
     const blob = new Blob([data instanceof File ? data : data as Uint8Array<ArrayBuffer>], { type: mimeType });
     if (!blob.size) return undefined;
