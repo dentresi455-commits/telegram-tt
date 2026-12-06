@@ -81,6 +81,20 @@ describe('SendoGram inline deleted snapshots', () => {
     savePrivacyOption('a', 'keepDeleted', true);
     expect(await getPrivacyHistory('a', '123')).toEqual(history);
   });
+  it('keeps the empty chat history isolated when switching two test accounts', async () => {
+    savePrivacyOption('a', 'keepDeleted', true);
+    savePrivacyOption('b', 'keepDeleted', true);
+    await keepPrivacyHistory('a', { ...example, chatId: 'b', isOutgoing: true, senderId: 'a' }, 'deleted', 0);
+    await keepPrivacyHistory('b', { ...example, id: 73, chatId: 'a', isOutgoing: false, senderId: 'a' }, 'deleted', 0);
+    const historyA = await getPrivacyHistory('a', 'b');
+    const historyB = await getPrivacyHistory('b', 'a');
+    expect(selectInlineDeletedMessages(historyA, 'b', 0, true, [], true)
+      .map(({ id, isOutgoing }) => ({ id, isOutgoing }))).toEqual([{ id: 42, isOutgoing: true }]);
+    expect(selectInlineDeletedMessages(historyB, 'a', 0, true, [], true)
+      .map(({ id, isOutgoing }) => ({ id, isOutgoing }))).toEqual([{ id: 73, isOutgoing: false }]);
+    expect(await getPrivacyHistory('a', 'a')).toEqual([]);
+    expect(await getPrivacyHistory('b', 'b')).toEqual([]);
+  });
   it('does not insert edited or legacy history records into chat', async () => {
     await keepPrivacyHistory('a', example, 'edited', 0);
     await keepPrivacyHistory('a', { ...example, id: 45 }, 'deleted');
