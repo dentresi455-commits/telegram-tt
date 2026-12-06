@@ -66,7 +66,8 @@ type StateProps = Pick<TabState, 'uiReadyState' | 'shouldSkipHistoryAnimations'>
   isGlassEffectEnabled?: boolean;
 };
 
-const MAX_PRELOAD_DELAY = 700;
+// Limit optional startup preparation; the required UI bundle is still awaited.
+const MAX_PRELOAD_DELAY = 300;
 const SECOND_STATE_DELAY = 1000;
 const SKELETON_SAVE_DELAY = 1000;
 const AVATARS_TO_PRELOAD = 10;
@@ -107,9 +108,6 @@ function preloadAvatars() {
 const preloadTasks = {
   main: () => Promise.all([
     preloadFonts(),
-    preloadImage(starIconPath),
-    preloadImage(playPreviewPath),
-    preloadImage(pausePreviewPath),
     localizationReadyPromise,
   ]),
   authPhoneNumber: () => Promise.all([
@@ -182,6 +180,17 @@ const UiLoader = ({
     ]).then(() => {
       markReady();
       setIsUiReady({ uiReadyState: 1 });
+
+      // Playback and reaction previews are not needed to reveal the chat list.
+      if (page === 'main') {
+        onFullyIdle(() => {
+          void Promise.all([
+            preloadImage(starIconPath),
+            preloadImage(playPreviewPath),
+            preloadImage(pausePreviewPath),
+          ]).catch(() => undefined);
+        });
+      }
 
       timeout = window.setTimeout(() => {
         setIsUiReady({ uiReadyState: 2 });
