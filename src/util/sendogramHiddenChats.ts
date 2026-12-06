@@ -41,9 +41,9 @@ function read(accountId: string): Vault | undefined {
   return value;
 }
 
-function write(accountId: string, vault: Vault) {
+function write(accountId: string, vault: Vault, notify = true) {
   localStorage.setItem(key(accountId), JSON.stringify(vault));
-  window.dispatchEvent(new Event(HIDDEN_CHATS_CHANGED));
+  if (notify) window.dispatchEvent(new Event(HIDDEN_CHATS_CHANGED));
 }
 
 function toHex(bytes: Uint8Array) {
@@ -87,9 +87,10 @@ export function isHiddenChat(accountId?: string, chatId?: string) {
 
 export function lockHiddenChats() {
   lockEpoch++;
+  const wasUnlocked = Boolean(unlockedAccount || permittedChat);
   unlockedAccount = undefined;
   permittedChat = undefined;
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(HIDDEN_CHATS_CHANGED));
+  if (wasUnlocked && typeof window !== 'undefined') window.dispatchEvent(new Event(HIDDEN_CHATS_CHANGED));
 }
 
 export function isHiddenVaultUnlocked(accountId: string) {
@@ -135,10 +136,11 @@ export async function unlockHiddenChats(accountId: string, pin: string): Promise
     if (verifier !== current.verifier) {
       const attempts = current.blockedUntil ? 1 : current.attempts + 1;
       const blockedUntil = attempts >= MAX_ATTEMPTS ? Date.now() + LOCKOUT_MS : 0;
-      write(accountId, { ...current, attempts, blockedUntil });
+      write(accountId, { ...current, attempts, blockedUntil }, false);
       return blockedUntil ? 'blocked' : 'invalid';
     }
-    write(accountId, { ...current, attempts: 0, blockedUntil: 0 });
+    // Avoid touching storage or refreshing the entire chat list on a routine successful PIN check.
+    if (current.attempts || current.blockedUntil) write(accountId, { ...current, attempts: 0, blockedUntil: 0 }, false);
     unlockedAccount = accountId;
     permittedChat = undefined;
     return 'ok';
