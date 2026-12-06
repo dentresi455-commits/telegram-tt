@@ -117,7 +117,7 @@ const DisappearingMediaView = ({ message }: { message: ApiMessage }) => {
   });
 
   return (
-    <div className={styles.root} onContextMenu={(event) => event.preventDefault()}>
+    <div className={buildClassName(styles.root, styles.privateRoot)} onContextMenu={(event) => event.preventDefault()}>
       {mediaUrl ? isVideo ? (
         <video
           ref={videoRef}
@@ -135,7 +135,7 @@ const DisappearingMediaView = ({ message }: { message: ApiMessage }) => {
         <img className={styles.disappearingMedia} src={mediaUrl} alt="" draggable={false} onError={handleClose} />
       ) : (
         <span className={styles.privateStatus}>
-          {failed ? 'Media ochilmadi yoki ko‘rish muddati tugagan.' : 'Yuklanmoqda…'}
+          {failed ? 'Media ochilmadi. Agar yangi rasm bo‘lsa, Telegram mobil ilovasida tekshiring.' : 'Yuklanmoqda…'}
         </span>
       )}
       <div className={styles.footer}>

@@ -70,3 +70,35 @@
   color: white;
   text-align: center;
 }
+
+
+.privateRoot {
+  background: #08090b;
+  backdrop-filter: none;
+  animation: none;
+
+  .disappearingMedia {
+    max-width: 100%;
+    max-height: calc(100% - 6rem);
+    width: auto;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .footer {
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    margin-bottom: 0;
+  }
+
+  .closeBtn {
+    color: #fff;
+    background: rgb(255 255 255 / 14%);
+  }
+
+  .privateStatus {
+    max-width: 22rem;
+    color: rgb(255 255 255 / 85%);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+}

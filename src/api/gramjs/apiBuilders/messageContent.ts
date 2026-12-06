@@ -148,12 +148,12 @@ export function buildMessageMediaContent(
   // Only a marker, not the media reference or thumbnail, reaches the message state.
   if (ttlSeconds && ttlSeconds > 0) {
     if (media instanceof GramJs.MessageMediaPhoto) {
-      return { ttlSeconds, disappearingMedia: { type: 'photo', isExpired: !(media.photo instanceof GramJs.Photo) } };
+      return { ttlSeconds, disappearingMedia: { type: 'photo', isUnavailable: !(media.photo instanceof GramJs.Photo) } };
     }
     if (media instanceof GramJs.MessageMediaDocument && !media.voice && !media.round
       && ((media.document instanceof GramJs.Document && media.document.mimeType.startsWith('video/'))
         || (!media.document && media.video))) {
-      return { ttlSeconds, disappearingMedia: { type: 'video', isExpired: !(media.document instanceof GramJs.Document) } };
+      return { ttlSeconds, disappearingMedia: { type: 'video', isUnavailable: !(media.document instanceof GramJs.Document) } };
     }
   }
 

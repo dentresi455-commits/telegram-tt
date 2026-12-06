@@ -789,7 +789,7 @@ export type MediaContent = {
   paidMedia?: ApiPaidMedia;
   dice?: ApiDice;
   ttlSeconds?: number;
-  disappearingMedia?: { type: 'photo' | 'video'; isExpired?: boolean };
+  disappearingMedia?: { type: 'photo' | 'video'; isExpired?: boolean; isUnavailable?: boolean };
 };
 export type MediaContainer = {
   content: MediaContent;

@@ -90,7 +90,7 @@ export function getMessageOriginalId(message: ApiMessage) {
 export function hasMessageText(message: MediaContainer) {
   const {
     action, text, sticker, photo, video, audio, voice, document, pollId, todo, dice,
-    webPage, contact, invoice, location, game, storyData, giveaway, giveawayResults, paidMedia, widget,
+    webPage, contact, invoice, location, game, storyData, giveaway, giveawayResults, paidMedia, widget, disappearingMedia,
   } = message.content;
 
   if (pollId) return false;
@@ -98,7 +98,7 @@ export function hasMessageText(message: MediaContainer) {
   return Boolean(text) || !(
     sticker || photo || video || audio || voice || document || contact || pollId || todo || webPage
     || invoice || location || game || storyData || giveaway || giveawayResults || dice
-    || paidMedia || widget || action?.type === 'phoneCall'
+    || paidMedia || widget || disappearingMedia || action?.type === 'phoneCall'
   );
 }
 
@@ -208,7 +208,7 @@ export function getMessageCustomShape(message: ApiMessage): boolean {
   const {
     text, sticker, photo, video, audio, voice,
     document, pollId, webPage, contact, action,
-    game, invoice, location, storyData, dice, widget,
+    game, invoice, location, storyData, dice, widget, disappearingMedia,
   } = message.content;
 
   if (sticker || (video?.isRound) || dice) {
@@ -216,7 +216,7 @@ export function getMessageCustomShape(message: ApiMessage): boolean {
   }
 
   if (!text || photo || video || audio || voice || document || pollId || webPage || contact || action || game
-    || invoice || location || storyData || widget) {
+    || invoice || location || storyData || widget || disappearingMedia) {
     return false;
   }
 
