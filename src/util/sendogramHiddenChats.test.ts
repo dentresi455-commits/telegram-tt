@@ -51,6 +51,18 @@ describe('SendoGram hidden chat local gate', () => {
     expect(canOpenHiddenChat('a', 'peer2')).toBe(true);
   });
 
+  it('does not rewrite unchanged chat IDs or broadcast a list change during routine PIN verification', async () => {
+    expect(await createHiddenPin('a', '012345', '012345')).toBe(true);
+    expect(setChatHidden('a', 'peer1', true)).toBe(true);
+    lockHiddenChats();
+    const before = localStorage.getItem('sendogram:hidden-chats:v1:a');
+    const changed = vi.spyOn(window, 'dispatchEvent');
+    expect(await unlockHiddenChats('a', '012345')).toBe('ok');
+    expect(localStorage.getItem('sendogram:hidden-chats:v1:a')).toBe(before);
+    expect(changed).not.toHaveBeenCalled();
+    expect(getHiddenChatIds('a')).toEqual(['peer1']);
+  });
+
   it('persists five-attempt cooldown and rejects the correct PIN until it expires', async () => {
     expect(await createHiddenPin('a', '012345', '012345')).toBe(true);
     lockHiddenChats();

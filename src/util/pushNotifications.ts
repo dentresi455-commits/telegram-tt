@@ -29,7 +29,7 @@ import {
 } from './push';
 import { pause } from './schedulers';
 import { getHiddenChatIds, isHiddenChat, isHiddenVaultUnlocked, setChatHidden } from './sendogramHiddenChats';
-import { setHiddenPushRules, shouldSuppressHiddenPush } from './sendogramHiddenPush';
+import { setHiddenPushRules, setHiddenPushRulesForIdentities, shouldSuppressHiddenPush } from './sendogramHiddenPush';
 
 const REGISTRATION_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const RETRY_INTERVAL_MS = 60 * 1000;
@@ -937,18 +937,26 @@ function canHandlePush() {
 
 
 // Keep the worker's device-local suppression index in sync before revealing success to the UI.
-export async function changeHiddenChatWithPushRules(accountId: string, chatId: string, hidden: boolean) {
-  if (getGlobal().currentUserId !== accountId || !isHiddenVaultUnlocked(accountId)) return false;
+export async function changeHiddenChatWithPushRules(
+  accountId: string, chatId: string, hidden: boolean, signal?: AbortSignal,
+) {
+  const canCommit = () => !signal?.aborted && getGlobal().currentUserId === accountId
+    && isHiddenVaultUnlocked(accountId);
+  if (!canCommit()) return false;
   if (IS_TAURI || !('serviceWorker' in navigator) || !navigator.locks) {
     return setChatHidden(accountId, chatId, hidden);
   }
   const session = loadSlotSession(CURRENT_SLOT);
   if (!session?.userId || session.userId !== accountId) return false;
-  const userHash = await hashPushValue(accountId);
-  const keyId = session.pushKey ? await getPushKeyId(base64UrlToBuffer(session.pushKey)) : undefined;
-  return navigator.locks.request(PUSH_DISPLAY_LOCK, async () => {
-    if (getGlobal().currentUserId !== accountId || !isHiddenVaultUnlocked(accountId)) return false;
+  const [userHash, keyId] = await Promise.all([
+    hashPushValue(accountId),
+    session.pushKey ? getPushKeyId(base64UrlToBuffer(session.pushKey)) : undefined,
+  ]);
+  if (!canCommit()) return false;
+  const committed = await navigator.locks.request(PUSH_DISPLAY_LOCK, signal ? { signal } : {}, async () => {
+    if (!canCommit()) return undefined;
     const state = await readPushState();
+    if (!canCommit()) return undefined;
     const active = state?.accounts[CURRENT_SLOT];
     const identities = new Set([userHash, ...(keyId ? [keyId] : [])]);
     if (active && (active.userHash === userHash || active.userHash === keyId)) identities.add(active.userHash);
@@ -956,22 +964,26 @@ export async function changeHiddenChatWithPushRules(accountId: string, chatId: s
     const nextIds = new Set(oldIds);
     if (hidden) nextIds.add(chatId);
     else nextIds.delete(chatId);
-    // Fail without marking the chat hidden if worker protection cannot be persisted.
-    for (const identity of identities) await setHiddenPushRules(identity, Array.from(nextIds));
-    if (getGlobal().currentUserId !== accountId || !setChatHidden(accountId, chatId, hidden)) {
-      for (const identity of identities) await setHiddenPushRules(identity, getHiddenChatIds(accountId));
-      return false;
+    // One transaction protects every push identity. Never announce success before it commits.
+    await setHiddenPushRulesForIdentities([...identities], [...nextIds]);
+    if (!canCommit() || !setChatHidden(accountId, chatId, hidden)) {
+      await setHiddenPushRulesForIdentities([...identities], getHiddenChatIds(accountId));
+      return undefined;
     }
-    if (hidden) {
-      try {
-        const worker = await navigator.serviceWorker.getRegistration();
-        const notifications = await worker?.getNotifications();
-        for (const notification of notifications || []) {
-          if (identities.has(notification.data?.userHash)
-            && await shouldSuppressHiddenPush(notification.data.userHash, notification.data.chatId)) notification.close();
-        }
-      } catch { /* Stored rules still prevent subsequent notifications. */ }
-    }
-    return true;
+    return identities;
   });
+  if (!committed) return false;
+  // Existing system notifications are best-effort cleanup. Do not hold the display lock or
+  // delay the PIN screen for slow service-worker/OS calls; new delivery already uses stored rules.
+  if (hidden) void closePreviouslyDisplayedHiddenNotifications(committed).catch(() => undefined);
+  return true;
+}
+
+async function closePreviouslyDisplayedHiddenNotifications(identities: Set<string>) {
+  const worker = await navigator.serviceWorker.getRegistration();
+  const notifications = await worker?.getNotifications();
+  await Promise.all((notifications || []).map(async (notification) => {
+    if (identities.has(notification.data?.userHash)
+      && await shouldSuppressHiddenPush(notification.data.userHash, notification.data.chatId)) notification.close();
+  }));
 }
