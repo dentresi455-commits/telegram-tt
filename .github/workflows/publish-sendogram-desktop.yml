@@ -17,10 +17,21 @@ jobs:
       - name: Retrieve verified Windows build
         run: gh run download 47621407384 --name SendoGram-Windows-x64 --dir release
       - name: Verify installer checksum
-        working-directory: release
-        run: sha256sum --check SendoGram-Setup.exe.sha256
+        shell: bash
+        run: |
+          set -euo pipefail
+          find release -type f -printf '%p\n'
+          mapfile -t installers < <(find release -type f -name 'SendoGram-Setup.exe')
+          mapfile -t checksums < <(find release -type f -name 'SendoGram-Setup.exe.sha256')
+          test "${#installers[@]}" -eq 1
+          test "${#checksums[@]}" -eq 1
+          mkdir -p verified
+          cp "${installers[0]}" verified/SendoGram-Setup.exe
+          tr -d '\r' < "${checksums[0]}" > verified/SendoGram-Setup.exe.sha256
+          cd verified
+          sha256sum --check SendoGram-Setup.exe.sha256
       - name: Publish versioned installer
-        working-directory: release
+        working-directory: verified
         run: |
           gh release create desktop-v1.0.0 SendoGram-Setup.exe SendoGram-Setup.exe.sha256 --target f9346e4e43012d9d7b052fb73af6ee220d82262b --title 'SendoGram Desktop 1.0.0' --notes 'Windows 10/11 x64. Unsigned installer; requires internet access to connect to SendoGram. Build and checksum verified.' --latest=false
       - name: Check published asset
