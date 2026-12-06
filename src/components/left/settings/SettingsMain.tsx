@@ -310,6 +310,14 @@ const SettingsMain = ({
             onClick={() => openUrl({ url: FAQ_URL })}
           />
           <Row
+            before={<RowIcon name="web-filled" color="blue" />}
+            title="Dastur haqida"
+            subtitle="SendoGram va loyiha yaratuvchisi"
+            dividerInset={RowDividerInset.IconCompact}
+            onClick={() => openSettingsScreen({ screen: SettingsScreens.SendoGramAbout })}
+            testId="settings-sendogram-about"
+          />
+          <Row
             before={<RowIcon name="privacy-policy-filled" color="green" />}
             title={lang('MenuPrivacyPolicy')}
             dividerInset={RowDividerInset.IconCompact}

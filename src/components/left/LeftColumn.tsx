@@ -215,6 +215,7 @@ function LeftColumn({
         case SettingsScreens.DataStorage:
         case SettingsScreens.Privacy:
         case SettingsScreens.SendoGram:
+        case SettingsScreens.SendoGramAbout:
         case SettingsScreens.Performance:
         case SettingsScreens.KeyboardShortcuts:
         case SettingsScreens.ActiveSessions:
