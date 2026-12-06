@@ -70,6 +70,17 @@ describe('SendoGram inline deleted snapshots', () => {
     expect(selectInlineDeletedMessages(history, '123', 8, false, [], true)).toEqual([]);
     expect(selectInlineDeletedMessages(history, '123', 0, false, [44, 45], false)).toEqual([]);
   });
+  it('keeps previously saved deleted messages visible when recording is disabled', async () => {
+    savePrivacyOption('a', 'keepDeleted', true);
+    await keepPrivacyHistory('a', example, 'deleted', 0);
+    savePrivacyOption('a', 'keepDeleted', false);
+    expect(privacyEnabled('a', 'keepDeleted')).toBe(false);
+    const history = await getPrivacyHistory('a', '123');
+    expect(selectInlineDeletedMessages(history, '123', 0, false, [], true).map(({ id }) => id)).toEqual([42]);
+    expect(await getPrivacyHistory('b', '123')).toEqual([]);
+    savePrivacyOption('a', 'keepDeleted', true);
+    expect(await getPrivacyHistory('a', '123')).toEqual(history);
+  });
   it('does not insert edited or legacy history records into chat', async () => {
     await keepPrivacyHistory('a', example, 'edited', 0);
     await keepPrivacyHistory('a', { ...example, id: 45 }, 'deleted');

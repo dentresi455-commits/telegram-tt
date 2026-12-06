@@ -79,7 +79,7 @@ import resetScroll from '../../util/resetScroll';
 import { debounce, onTickEnd } from '../../util/schedulers';
 import { getServerTime } from '../../util/serverTime';
 import {
-  getPrivacyHistory, PRIVACY_CHANGED_EVENT, privacyEnabled, selectInlineDeletedMessages,
+  getPrivacyHistory, PRIVACY_CHANGED_EVENT, selectInlineDeletedMessages,
 } from '../../util/sendogramPrivacy';
 import getOffsetToContainer from '../../util/visibility/getOffsetToContainer';
 import { REM } from '../common/helpers/mediaDimensions';
@@ -387,7 +387,8 @@ const MessageList = ({
     let revision = 0;
     const refresh = () => {
       const requestRevision = ++revision;
-      if (!currentUserId || !privacyEnabled(currentUserId, 'keepDeleted')) {
+      // The preference gates new snapshots, not display of previously saved history.
+      if (!currentUserId) {
         setLocalHistory({ accountId: currentUserId, chatId, items: [] });
         return;
       }
