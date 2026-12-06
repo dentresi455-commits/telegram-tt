@@ -176,6 +176,7 @@ const OneTimeMediaModal = ({
 
   // Never retain private media through a closing transition.
   if (message.content.disappearingMedia) {
+    if (message.content.disappearingMedia.type === 'photo') return undefined;
     return modal ? <DisappearingMediaView key={`${message.chatId}:${message.id}`} message={message} /> : undefined;
   }
 
