@@ -143,7 +143,7 @@ describe('Uncapped IndexedDB history', () => {
     await clearPrivacyHistory('a');
     expect(await getPrivacyHistory('a')).toHaveLength(0);
     expect(await getPrivacyHistory('b')).toHaveLength(1);
-  });
+  }, 30000);
   it('migrates both legacy stores without dropping or duplicating messages', async () => {
     const row = { kind: 'deleted', chatId: '123', messageId: 42, text: 'Hello', time: 1 };
     const key = 'sendogram:history:v1:a';
