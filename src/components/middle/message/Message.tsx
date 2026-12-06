@@ -1715,20 +1715,25 @@ const Message = ({
       <>
         {disappearingMedia && (
           <Button
-            className={buildClassName('disappearing-media-card', disappearingMedia.isExpired && 'is-expired')}
+            className={buildClassName('disappearing-media-card',
+              (disappearingMedia.isExpired || disappearingMedia.isUnavailable) && 'is-expired')}
             size="smaller"
             color="translucent"
-            disabled={Boolean(isOwn || disappearingMedia.isExpired || isInSelectMode || isPreview
-              || isQuickPreview || isScheduled || isAccountFrozen)}
+            disabled={Boolean(isOwn || disappearingMedia.isExpired || disappearingMedia.isUnavailable
+              || isInSelectMode || isPreview || isQuickPreview || isScheduled || isAccountFrozen)}
             shouldStopPropagation
-            onClick={() => getActions().openOneTimeMediaModal({ message })}
+            onClick={() => {
+              if (!disappearingMedia.isExpired && !disappearingMedia.isUnavailable) {
+                getActions().openOneTimeMediaModal({ message });
+              }
+            }}
           >
-            {!disappearingMedia.isExpired && (
+            {!disappearingMedia.isExpired && !disappearingMedia.isUnavailable && (
               <span className="disappearing-media-icon" aria-hidden="true">1</span>
             )}
             <span className="disappearing-media-label">
-              {disappearingMedia.isExpired ? 'Ko‘rilgan' : disappearingMedia.type === 'photo'
-                ? 'Bir martalik rasm' : 'Bir martalik video'}
+              {disappearingMedia.type === 'photo' ? 'Bir martalik rasm' : 'Bir martalik video'}
+              {disappearingMedia.isExpired ? ' · Ko‘rilgan' : disappearingMedia.isUnavailable ? ' · Mavjud emas' : ''}
             </span>
           </Button>
         )}
