@@ -379,23 +379,31 @@ const MessageList = ({
     && threadId !== currentUserId;
 
   const areMessagesLoaded = Boolean(messageIds);
-  const [localHistory, setLocalHistory] = useState(() => ({
-    accountId: currentUserId,
-    items: currentUserId && privacyEnabled(currentUserId, 'keepDeleted') ? getPrivacyHistory(currentUserId) : [],
-  }));
+  const [localHistory, setLocalHistory] = useState<{
+    accountId: string | undefined; chatId: string; items: Awaited<ReturnType<typeof getPrivacyHistory>>;
+  }>(() => ({ accountId: currentUserId, chatId, items: [] }));
   useEffect(() => {
-    const refresh = () => setLocalHistory({
-      accountId: currentUserId,
-      items: currentUserId && privacyEnabled(currentUserId, 'keepDeleted') ? getPrivacyHistory(currentUserId) : [],
-    });
+    let active = true;
+    let revision = 0;
+    const refresh = () => {
+      const requestRevision = ++revision;
+      if (!currentUserId || !privacyEnabled(currentUserId, 'keepDeleted')) {
+        setLocalHistory({ accountId: currentUserId, chatId, items: [] });
+        return;
+      }
+      void getPrivacyHistory(currentUserId, chatId).then((items) => {
+        if (active && requestRevision === revision) setLocalHistory({ accountId: currentUserId, chatId, items });
+      });
+    };
     refresh();
     window.addEventListener(PRIVACY_CHANGED_EVENT, refresh);
     window.addEventListener('storage', refresh);
     return () => {
+      active = false;
       window.removeEventListener(PRIVACY_CHANGED_EVENT, refresh);
       window.removeEventListener('storage', refresh);
     };
-  }, [currentUserId]);
+  }, [currentUserId, chatId]);
 
   const latestRenderData = useMemo(() => {
     if (type !== 'thread' || !messageIds || !messagesById) {
@@ -575,7 +583,7 @@ const MessageList = ({
 
   const inlineDeletedMessages = useMemo(() => {
     if (!areMessagesLoaded || type !== 'thread' || isQuickPreview || isChatProtected || isSavedDialog
-      || !currentUserId || localHistory.accountId !== currentUserId
+      || !currentUserId || localHistory.accountId !== currentUserId || localHistory.chatId !== chatId
       || (isForum && threadId === MAIN_THREAD_ID)) return [];
     return selectInlineDeletedMessages(
       localHistory.items, chatId, threadId, !isForum && threadId === MAIN_THREAD_ID,

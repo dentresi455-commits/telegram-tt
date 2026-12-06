@@ -17,7 +17,6 @@ export type PrivacyHistoryItem = {
 const DEFAULT_OPTIONS: PrivacyOptions = {
   ghost: false, keepDeleted: false, keepEdited: false, hideOnline: false, hideTyping: false, hideRead: false,
 };
-const LIMIT = 1000;
 export const PRIVACY_CHANGED_EVENT = 'sendogram-privacy-changed';
 const preferencesKey = (accountId: string) => `sendogram:privacy:v1:${accountId}`;
 const historyKey = (accountId: string) => `sendogram:history:v1:${accountId}`;
@@ -48,67 +47,209 @@ export function savePrivacyOption(accountId: string, key: PrivacyKey, value: boo
   return next;
 }
 
-export function getPrivacyHistory(accountId: string): PrivacyHistoryItem[] {
+type StoredHistoryItem = PrivacyHistoryItem & { accountId: string; key: string };
+const DB_NAME = 'sendogram-message-history';
+const STORE_NAME = 'messages';
+const historyQueues = new Map<string, Promise<unknown>>();
+let databasePromise: Promise<IDBDatabase> | undefined;
+
+function openHistoryDatabase(): Promise<IDBDatabase> {
+  if (!databasePromise) {
+    databasePromise = new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const store = request.result.createObjectStore(STORE_NAME, { keyPath: ['accountId', 'key'] });
+        store.createIndex('account', 'accountId');
+        store.createIndex('chat', ['accountId', 'chatId']);
+      };
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => {
+          db.close();
+          databasePromise = undefined;
+        };
+        resolve(db);
+      };
+      request.onerror = () => reject(request.error);
+    }).catch((error: unknown) => {
+      databasePromise = undefined;
+      throw error;
+    });
+  }
+  return databasePromise;
+}
+
+function historyItemKey(item: PrivacyHistoryItem): string {
+  return JSON.stringify([item.kind, item.chatId, item.messageId, item.kind === 'edited' ? item.text : '']);
+}
+
+function mergeHistory(...groups: PrivacyHistoryItem[][]): PrivacyHistoryItem[] {
+  const seen = new Set<string>();
+  return groups.flat().filter((item) => {
+    if (!item || typeof item.text !== 'string') return false;
+    const key = historyItemKey(item);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).sort((a, b) => b.time - a.time);
+}
+
+function readLegacy(storage: Storage, accountId: string): PrivacyHistoryItem[] {
   try {
-    const key = historyKey(accountId);
-    const persistent: unknown = JSON.parse(localStorage.getItem(key) || '[]');
-    const temporary: unknown = JSON.parse(sessionStorage.getItem(key) || '[]');
-    const seen = new Set<string>();
-    const merged = [...(Array.isArray(persistent) ? persistent : []),
-      ...(Array.isArray(temporary) ? temporary : [])].filter((item: PrivacyHistoryItem) => {
-      if (!item || typeof item.text !== 'string') return false;
-      const id = JSON.stringify([item.kind, item.chatId, item.messageId, item.kind === 'edited' ? item.text : '']);
-      if (seen.has(id)) return false;
-      seen.add(id);
-      return true;
-    }).sort((a, b) => b.time - a.time).slice(0, LIMIT);
-    if (Array.isArray(temporary) && temporary.length) {
-      try {
-        localStorage.setItem(key, JSON.stringify(merged));
-        sessionStorage.removeItem(key);
-      } catch {
-        // Keep the old session copy if migration fails.
-      }
-    }
-    return merged;
+    const parsed: unknown = JSON.parse(storage.getItem(historyKey(accountId)) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
-export function clearPrivacyHistory(accountId: string): void {
+function readLegacyHistory(accountId: string): PrivacyHistoryItem[] {
+  return mergeHistory(readLegacy(localStorage, accountId), readLegacy(sessionStorage, accountId));
+}
+
+function transactionDone(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error || new Error('History transaction aborted'));
+    transaction.onerror = () => reject(transaction.error || new Error('History transaction failed'));
+  });
+}
+
+async function writeHistoryRecords(accountId: string, items: PrivacyHistoryItem[]): Promise<void> {
+  if (!items.length) return;
+  const db = await openHistoryDatabase();
+  const tx = db.transaction(STORE_NAME, 'readwrite');
+  const done = transactionDone(tx);
+  const store = tx.objectStore(STORE_NAME);
+  items.forEach((item) => {
+    const record: StoredHistoryItem = { ...item, accountId, key: historyItemKey(item) };
+    const request = store.add(record);
+    // Preserve the first snapshot when the same message is delivered again.
+    request.onerror = (event) => {
+      if (request.error?.name === 'ConstraintError') {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+  });
+  await done;
+}
+
+async function migrateHistory(accountId: string): Promise<void> {
+  const key = historyKey(accountId);
+  const previousLocal = localStorage.getItem(key);
+  const previousSession = sessionStorage.getItem(key);
+  const records = readLegacyHistory(accountId);
+  if (!records.length) return;
+  await writeHistoryRecords(accountId, records);
+  // Do not remove a legacy copy until its transaction has committed.
+  if (localStorage.getItem(key) === previousLocal) localStorage.removeItem(key);
+  if (sessionStorage.getItem(key) === previousSession) sessionStorage.removeItem(key);
+}
+
+function queueHistory<T>(accountId: string, action: () => Promise<T>): Promise<T> {
+  const task = (historyQueues.get(accountId) || Promise.resolve()).catch(() => undefined).then(action);
+  historyQueues.set(accountId, task);
+  const cleanup = () => {
+    if (historyQueues.get(accountId) === task) historyQueues.delete(accountId);
+  };
+  void task.then(cleanup, cleanup);
+  return task;
+}
+
+function notifyHistoryChanged(accountId: string): void {
+  window.dispatchEvent(new Event(PRIVACY_CHANGED_EVENT));
   try {
-    localStorage.removeItem(historyKey(accountId));
-    sessionStorage.removeItem(historyKey(accountId));
-    window.dispatchEvent(new Event(PRIVACY_CHANGED_EVENT));
+    // Notify other tabs without placing any message content in the marker.
+    localStorage.setItem(`sendogram:history:change:${accountId}`, String(Date.now()) + String(Math.random()));
   } catch {
-    // Storage can be unavailable in private browser sessions.
+    // A storage notification is optional.
   }
+}
+
+export function getPrivacyHistory(accountId: string, chatId?: string): Promise<PrivacyHistoryItem[]> {
+  return queueHistory(accountId, async () => {
+    try {
+      await migrateHistory(accountId);
+    } catch {
+      // A failed migration must not prevent reading either copy.
+    }
+    const legacy = readLegacyHistory(accountId).filter((item) => chatId === undefined || item.chatId === chatId);
+    try {
+      const db = await openHistoryDatabase();
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const request = chatId === undefined
+        ? tx.objectStore(STORE_NAME).index('account').getAll(accountId)
+        : tx.objectStore(STORE_NAME).index('chat').getAll([accountId, chatId]);
+      const items = await new Promise<StoredHistoryItem[]>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      return mergeHistory(items, legacy);
+    } catch {
+      return legacy;
+    }
+  });
+}
+
+export function clearPrivacyHistory(accountId: string): Promise<void> {
+  return queueHistory(accountId, async () => {
+    try {
+      const db = await openHistoryDatabase();
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const done = transactionDone(tx);
+      const request = tx.objectStore(STORE_NAME).index('account').openCursor(accountId);
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (cursor) {
+          cursor.delete();
+          cursor.continue();
+        }
+      };
+      await done;
+      localStorage.removeItem(historyKey(accountId));
+      sessionStorage.removeItem(historyKey(accountId));
+      notifyHistoryChanged(accountId);
+    } catch {
+      // Do not report a successful clear when persistent storage is unavailable.
+      console.warn('SendoGram history could not be cleared');
+    }
+  });
 }
 
 export function keepPrivacyHistory(
   accountId: string | undefined, message: ApiMessage | undefined, kind: PrivacyHistoryItem['kind'],
   threadId?: number | string,
-): void {
+): Promise<void> {
   if (!accountId || !message || message.isEphemeral || message.isProtected || message.isScheduled || message.isTypingDraft
-    || message.ttlPeriod || message.content.ttlSeconds || message.content.action || message.content.paidMedia) return;
+    || message.ttlPeriod || message.content.ttlSeconds || message.content.action || message.content.paidMedia) {
+    return Promise.resolve();
+  }
   const text = message.content.text?.text;
-  if (!text) return;
+  if (!text) return Promise.resolve();
   const item: PrivacyHistoryItem = {
-    kind, chatId: message.chatId, messageId: message.id, text: text.slice(0, 4000), time: Date.now(),
+    kind, chatId: message.chatId, messageId: message.id, text, time: Date.now(),
     originalDate: message.date, isOutgoing: message.isOutgoing, senderId: message.senderId, threadId,
   };
-  try {
-    const history = getPrivacyHistory(accountId);
-    if (kind === 'deleted' && history.some((old) => old.kind === kind
-      && old.chatId === item.chatId && old.messageId === item.messageId)) return;
-    if (kind === 'edited' && history[0]?.kind === kind && history[0]?.chatId === item.chatId
-      && history[0]?.messageId === item.messageId && history[0]?.text === item.text) return;
-    localStorage.setItem(historyKey(accountId), JSON.stringify([item, ...history].slice(0, LIMIT)));
-    window.dispatchEvent(new Event(PRIVACY_CHANGED_EVENT));
-  } catch {
-    // Never block ordinary Telegram updates when browser storage is full or disabled.
-  }
+  return queueHistory(accountId, async () => {
+    try {
+      await migrateHistory(accountId);
+    } catch {
+      // Try saving the new snapshot even if legacy migration failed.
+    }
+    try {
+      await writeHistoryRecords(accountId, [item]);
+      notifyHistoryChanged(accountId);
+    } catch {
+      // Preserve existing records and attempt a local fallback if IndexedDB is unavailable.
+      try {
+        localStorage.setItem(historyKey(accountId), JSON.stringify(mergeHistory([item], readLegacyHistory(accountId))));
+        notifyHistoryChanged(accountId);
+      } catch {
+        console.warn('SendoGram history storage is unavailable or full');
+      }
+    }
+  });
 }
 
 // Presentation-only snapshots. Never insert these into Telegram's message store.

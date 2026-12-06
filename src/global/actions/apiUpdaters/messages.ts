@@ -673,7 +673,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
 
       if (update.isServerEdit && hasContentChanged && message.content?.text?.text !== currentMessage.content.text?.text
         && !isLocalMessageId(id) && privacyEnabled(global.currentUserId, 'keepEdited')) {
-        keepPrivacyHistory(global.currentUserId, currentMessage, 'edited');
+        void keepPrivacyHistory(global.currentUserId, currentMessage, 'edited');
       }
 
       if (hasRichMessageEdit || hasContentChanged) {
@@ -1015,7 +1015,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
           const sourceChat = update.privacyChatId || chatId || selectCommonBoxChatId(global, id);
           const message = sourceChat ? selectChatMessage(global, sourceChat, id) : undefined;
           if (message && selectChat(global, message.chatId) && !selectIsMessageProtected(global, message)) {
-            keepPrivacyHistory(global.currentUserId, message, 'deleted', selectThreadIdFromMessage(global, message));
+            void keepPrivacyHistory(global.currentUserId, message, 'deleted', selectThreadIdFromMessage(global, message));
           }
         });
       }

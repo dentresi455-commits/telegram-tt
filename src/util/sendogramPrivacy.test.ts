@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { ApiMessage } from '../api/types';
@@ -11,12 +12,14 @@ const example: ApiMessage = {
 };
 
 describe('SendoGram local privacy preferences', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
     sessionStorage.clear();
+    await clearPrivacyHistory('a');
+    await clearPrivacyHistory('b');
   });
 
-  it('defaults off and isolates preferences per account', () => {
+  it('defaults off and isolates preferences per account', async () => {
     expect(getPrivacyOptions('a').ghost).toBe(false);
     savePrivacyOption('a', 'ghost', true);
     expect(privacyEnabled('a', 'hideOnline')).toBe(true);
@@ -28,30 +31,35 @@ describe('SendoGram local privacy preferences', () => {
     expect(privacyEnabled('a', 'hideRead')).toBe(false);
   });
 
-  it('does not retain ephemeral or protected messages', () => {
-    keepPrivacyHistory('a', { ...example, isEphemeral: true }, 'deleted');
-    keepPrivacyHistory('a', { ...example, isProtected: true }, 'deleted');
-    keepPrivacyHistory('a', { ...example, ttlPeriod: 30 }, 'deleted');
-    expect(getPrivacyHistory('a')).toEqual([]);
+  it('does not retain ephemeral or protected messages', async () => {
+    await keepPrivacyHistory('a', { ...example, isEphemeral: true }, 'deleted');
+    await keepPrivacyHistory('a', { ...example, isProtected: true }, 'deleted');
+    await keepPrivacyHistory('a', { ...example, ttlPeriod: 30 }, 'deleted');
+    expect(await getPrivacyHistory('a')).toEqual([]);
   });
 
-  it('keeps local, account-scoped history and supports clearing', () => {
-    keepPrivacyHistory('a', example, 'edited');
-    keepPrivacyHistory('a', example, 'deleted');
-    keepPrivacyHistory('a', example, 'deleted');
-    expect(getPrivacyHistory('a')).toHaveLength(2);
-    expect(getPrivacyHistory('b')).toHaveLength(0);
-    clearPrivacyHistory('a');
-    expect(getPrivacyHistory('a')).toHaveLength(0);
+  it('keeps local, account-scoped history and supports clearing', async () => {
+    await keepPrivacyHistory('a', example, 'edited');
+    await keepPrivacyHistory('a', example, 'deleted');
+    await keepPrivacyHistory('a', example, 'deleted');
+    expect(await getPrivacyHistory('a')).toHaveLength(2);
+    expect(await getPrivacyHistory('b')).toHaveLength(0);
+    await clearPrivacyHistory('a');
+    expect(await getPrivacyHistory('a')).toHaveLength(0);
   });
 });
 
 describe('SendoGram inline deleted snapshots', () => {
-  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
-  it('preserves original date and sender, orders snapshots, and skips live duplicates', () => {
-    keepPrivacyHistory('a', { ...example, id: 43, date: 1700000001, isOutgoing: true }, 'deleted', 0);
-    keepPrivacyHistory('a', { ...example, senderId: '123' }, 'deleted', 0);
-    const history = getPrivacyHistory('a');
+  beforeEach(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    await clearPrivacyHistory('a');
+    await clearPrivacyHistory('b');
+  });
+  it('preserves original date and sender, orders snapshots, and skips live duplicates', async () => {
+    await keepPrivacyHistory('a', { ...example, id: 43, date: 1700000001, isOutgoing: true }, 'deleted', 0);
+    await keepPrivacyHistory('a', { ...example, senderId: '123' }, 'deleted', 0);
+    const history = await getPrivacyHistory('a');
     const rows = selectInlineDeletedMessages(history, '123', 0, false, [], true);
     expect(rows.map(({ id }) => id)).toEqual([42, 43]);
     expect(rows[0].date).toBe(1700000000);
@@ -62,25 +70,63 @@ describe('SendoGram inline deleted snapshots', () => {
     expect(selectInlineDeletedMessages(history, '123', 8, false, [], true)).toEqual([]);
     expect(selectInlineDeletedMessages(history, '123', 0, false, [44, 45], false)).toEqual([]);
   });
-  it('does not insert edited or legacy history records into chat', () => {
-    keepPrivacyHistory('a', example, 'edited', 0);
-    keepPrivacyHistory('a', { ...example, id: 45 }, 'deleted');
-    expect(selectInlineDeletedMessages(getPrivacyHistory('a'), '123', 0, false, [], true)).toEqual([]);
+  it('does not insert edited or legacy history records into chat', async () => {
+    await keepPrivacyHistory('a', example, 'edited', 0);
+    await keepPrivacyHistory('a', { ...example, id: 45 }, 'deleted');
+    expect(selectInlineDeletedMessages(await getPrivacyHistory('a'), '123', 0, false, [], true)).toEqual([]);
   });
 });
 
- describe('Persistent history', () => {
-  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
-  it('survives session storage clearing', () => {
-    keepPrivacyHistory('a', example, 'deleted', 0);
+describe('Persistent history', () => {
+  beforeEach(async () => {
+    localStorage.clear();
     sessionStorage.clear();
-    expect(getPrivacyHistory('a')).toHaveLength(1);
-    expect(getPrivacyHistory('b')).toHaveLength(0);
+    await clearPrivacyHistory('a');
+    await clearPrivacyHistory('b');
   });
-  it('migrates existing session history', () => {
-    sessionStorage.setItem('sendogram:history:v1:a', JSON.stringify([{kind: 'deleted', chatId: '123', messageId: 42, text: 'Hello', time: 1}]));
-    expect(getPrivacyHistory('a')).toHaveLength(1);
+  it('survives session storage clearing', async () => {
+    await keepPrivacyHistory('a', example, 'deleted', 0);
     sessionStorage.clear();
-    expect(getPrivacyHistory('a')).toHaveLength(1);
+    expect(await getPrivacyHistory('a')).toHaveLength(1);
+    expect(await getPrivacyHistory('b')).toHaveLength(0);
+  });
+  it('migrates existing session history', async () => {
+    sessionStorage.setItem('sendogram:history:v1:a', JSON.stringify([{kind: 'deleted', chatId: '123', messageId: 42, text: 'Hello', time: 1}]));
+    expect(await getPrivacyHistory('a')).toHaveLength(1);
+    sessionStorage.clear();
+    expect(await getPrivacyHistory('a')).toHaveLength(1);
+  });
+});
+
+describe('Uncapped IndexedDB history', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    await clearPrivacyHistory('a');
+    await clearPrivacyHistory('b');
+  });
+  it('retains more than 1000 snapshots and isolates chats and accounts', async () => {
+    for (let id = 1; id <= 1005; id++) {
+      await keepPrivacyHistory('a', { ...example, id }, 'deleted', 0);
+    }
+    await keepPrivacyHistory('a', { ...example, chatId: '456' }, 'deleted', 0);
+    await keepPrivacyHistory('b', example, 'deleted', 0);
+    expect(await getPrivacyHistory('a', '123')).toHaveLength(1005);
+    expect(await getPrivacyHistory('a', '456')).toHaveLength(1);
+    expect(await getPrivacyHistory('b', '123')).toHaveLength(1);
+    expect((await getPrivacyHistory('a', '123')).some(({ messageId }) => messageId === 1)).toBe(true);
+    await clearPrivacyHistory('a');
+    expect(await getPrivacyHistory('a')).toHaveLength(0);
+    expect(await getPrivacyHistory('b')).toHaveLength(1);
+  });
+  it('migrates both legacy stores without dropping or duplicating messages', async () => {
+    const row = { kind: 'deleted', chatId: '123', messageId: 42, text: 'Hello', time: 1 };
+    const key = 'sendogram:history:v1:a';
+    localStorage.setItem(key, JSON.stringify([row]));
+    sessionStorage.setItem(key, JSON.stringify([row, { ...row, messageId: 43 }]));
+    expect(await getPrivacyHistory('a', '123')).toHaveLength(2);
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(sessionStorage.getItem(key)).toBeNull();
+    expect(await getPrivacyHistory('a', '123')).toHaveLength(2);
   });
 });
