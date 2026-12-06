@@ -81,6 +81,10 @@ export function isHiddenVaultUnlocked(accountId: string) {
   return unlockedAccount === accountId;
 }
 
+export function getPermittedHiddenChat(accountId: string) {
+  return unlockedAccount === accountId ? permittedChat : undefined;
+}
+
 export function canOpenHiddenChat(accountId?: string, chatId?: string) {
   return !isHiddenChat(accountId, chatId) || (unlockedAccount === accountId && permittedChat === chatId);
 }
