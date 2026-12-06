@@ -12,6 +12,7 @@ import { Logger as GramJsLogger } from '../../../lib/gramjs/extensions/index';
 import type { ThreadId } from '../../../types';
 import type {
   ApiAccountConnection,
+  ApiChat,
   ApiAvatarUpload,
   ApiInitialArgs,
   ApiMediaFormat,
@@ -20,16 +21,17 @@ import type {
 } from '../../types';
 
 import {
-  APP_CODE_NAME,
+  APP_CODE_NAME, DOWNLOAD_WORKERS, MAX_INT_32,
   DEBUG, DEBUG_GRAMJS, IS_TEST, LANG_PACK, TELEGRAM_API_HASH, TELEGRAM_API_ID, UPLOAD_WORKERS,
 } from '../../../config';
+import { getSafeMimeType } from '../../../util/media/safeMimeType';
 import { pause } from '../../../util/schedulers';
 import { buildWebPage } from '../apiBuilders/messageContent';
 import {
   buildApiMessage,
   setMessageBuilderCurrentUserId,
 } from '../apiBuilders/messages';
-import { buildApiPeerId } from '../apiBuilders/peers';
+import { buildApiPeerId, getApiChatIdFromMtpPeer } from '../apiBuilders/peers';
 import { buildApiStory } from '../apiBuilders/stories';
 import { buildApiUser, buildApiUserFullInfo } from '../apiBuilders/users';
 import { resetGiftTmpPassword } from '../giftTmpPassword';
@@ -57,7 +59,7 @@ import { processAndUpdateEntities, processMessageAndUpdateThreadInfo } from '../
 import {
   getDifference,
   init as initUpdatesManager,
-  processResponseUpdate,
+  processAffectedHistory, processResponseUpdate,
   processUpdate,
   requestChannelDifference as requestChannelDifferenceFromUpdates,
   reset as resetUpdatesManager,
@@ -421,6 +423,77 @@ export function invokeRequestBeacon<T extends GramJs.AnyRequest>(
   }
 
   client.invokeBeacon(request, dcId);
+}
+
+// Use a fresh Telegram message and a transient Blob for private media; no shared media cache.
+const openingDisappearingMedia = new Set<string>();
+const consumedDisappearingMedia = new Set<string>();
+
+export async function openDisappearingMedia({ chat, messageId }: { chat: ApiChat; messageId: number }) {
+  const accountId = currentUserId;
+  if (!accountId || chat.id === accountId || getEntityTypeById(chat.id) !== 'user'
+    || !Number.isSafeInteger(messageId) || messageId <= 0) return undefined;
+
+  const key = `${accountId}:${chat.id}:${messageId}`;
+  if (openingDisappearingMedia.has(key) || consumedDisappearingMedia.has(key)) return undefined;
+  openingDisappearingMedia.add(key);
+
+  try {
+    const result = await invokeRequest(new GramJs.messages.GetMessages({
+      id: [new GramJs.InputMessageID({ id: messageId })],
+    }), { shouldIgnoreErrors: true });
+    if (!result || result instanceof GramJs.messages.MessagesNotModified) return undefined;
+    const message = result.messages[0];
+    if (!(message instanceof GramJs.Message) || message.id !== messageId || message.out
+      || getApiChatIdFromMtpPeer(message.peerId) !== chat.id || currentUserId !== accountId) return undefined;
+
+    const media = message.media;
+    if (!(media instanceof GramJs.MessageMediaPhoto) && !(media instanceof GramJs.MessageMediaDocument)) {
+      return undefined;
+    }
+    const ttlSeconds = media.ttlSeconds;
+    if (!ttlSeconds || ttlSeconds < 0 || ttlSeconds > MAX_INT_32) return undefined;
+    const photo = media instanceof GramJs.MessageMediaPhoto && media.photo instanceof GramJs.Photo
+      ? media.photo : undefined;
+    const video = media instanceof GramJs.MessageMediaDocument && !media.round && !media.voice
+      && media.document instanceof GramJs.Document && media.document.mimeType.startsWith('video/')
+      ? media.document : undefined;
+    const entity = photo || video;
+    if (!entity) return undefined;
+
+    const type = photo ? 'photo' as const : 'video' as const;
+    const mimeType = getSafeMimeType(photo ? 'image/jpeg' : video!.mimeType);
+    if (mimeType === 'application/octet-stream') return undefined;
+    const data = await client.downloadMedia(entity, { workers: DOWNLOAD_WORKERS });
+    if (!data || currentUserId !== accountId) return undefined;
+    const blob = new Blob([data instanceof File ? data : data as Uint8Array<ArrayBuffer>], { type: mimeType });
+    if (!blob.size) return undefined;
+
+    // Always acknowledge to Telegram before revealing the media, regardless of ghost mode.
+    // Never reopen after an ambiguous read result in the same worker.
+    consumedDisappearingMedia.add(key);
+    const openedAt = Date.now();
+    const read = await invokeRequest(new GramJs.messages.ReadMessageContents({ id: [messageId] }), {
+      shouldIgnoreErrors: true, shouldRetryOnTimeout: false,
+    });
+    if (currentUserId !== accountId) return undefined;
+    if (read) processAffectedHistory(chat, read);
+    sendApiUpdate({
+      '@type': 'updateCommonBoxMessages',
+      ids: [messageId],
+      messageUpdate: {
+        isMediaUnread: false,
+        hasUnreadMention: false,
+        content: { ttlSeconds, disappearingMedia: { type, isExpired: true } },
+      },
+    });
+    if (!read) return undefined;
+    return { blob, ttlSeconds, type, openedAt };
+  } catch {
+    return undefined;
+  } finally {
+    openingDisappearingMedia.delete(key);
+  }
 }
 
 export async function downloadMedia(
