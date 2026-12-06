@@ -49,6 +49,7 @@ import { formatCountdown } from '../../../util/dates/duration';
 import { isUserId } from '../../../util/entities/ids';
 import { getChatFolderIds } from '../../../util/folderManager';
 import { createLocationHash } from '../../../util/routing';
+import { isHiddenVaultUnlocked } from '../../../util/sendogramHiddenChats';
 
 import { useSelectorSignal, useShallowSelector } from '../../../hooks/data/useSelector';
 import useAppLayout from '../../../hooks/useAppLayout';
@@ -91,6 +92,9 @@ type OwnProps = {
   isPinned?: boolean;
   offsetTop?: number;
   isSavedDialog?: boolean;
+  isHiddenList?: boolean;
+  onOpenHidden?: (chatId: string) => void;
+  onRestoreHidden?: (chatId: string) => void;
   isPreview?: boolean;
   previewMessageId?: number;
   className?: string;
@@ -154,6 +158,9 @@ const Chat = ({
   typingStatusByPeerId,
   communityFullInfo,
   isSavedDialog,
+  isHiddenList,
+  onOpenHidden,
+  onRestoreHidden,
   currentUserId,
   isPreview,
   previewMessageId,
@@ -277,6 +284,10 @@ const Chat = ({
   const getIsForumPanelClosed = useSelectorSignal(selectIsForumPanelClosed);
 
   const openChatEntry = useLastCallback(() => {
+    if (isHiddenList) {
+      if (isHiddenVaultUnlocked(currentUserId) && hiddenIds.has(chatId)) onOpenHidden?.(chatId);
+      return false;
+    }
     if (!isPreview && isCommunity) {
       openCommunityPanel({ communityId: chatId });
       return false;
@@ -325,6 +336,11 @@ const Chat = ({
   });
 
   const handleClick = useLastCallback((e: React.MouseEvent) => {
+    if (isHiddenList) {
+      e.preventDefault();
+      openChatEntry();
+      return;
+    }
     if (e.altKey && !isSavedDialog && !isForum && !isPreview && !isCommunity) {
       e.preventDefault();
       openQuickPreview({ id: chatId });
@@ -424,6 +440,7 @@ const Chat = ({
   const { hasShownClass: isAvatarOnlineShown } = useShowTransitionDeprecated(isOnline);
 
   const href = useMemo(() => {
+    if (isHiddenList) return undefined;
     if (!IS_OPEN_IN_NEW_TAB_SUPPORTED) return undefined;
     // A community opens a left-column panel, not a chat view, so it has no link
     if (isCommunity) return undefined;
@@ -433,9 +450,11 @@ const Chat = ({
     }
 
     return `#${createLocationHash(chatId, 'thread', MAIN_THREAD_ID)}`;
-  }, [isCommunity, chatId, currentUserId, isSavedDialog]);
+  }, [isCommunity, chatId, currentUserId, isSavedDialog, isHiddenList]);
 
-  if (!chat || (!isSavedDialog && hiddenIds.has(chatId))) {
+  // The normal lists never render a hidden row, even while its private page is open.
+  const canRenderHiddenRow = isHiddenList && isHiddenVaultUnlocked(currentUserId) && hiddenIds.has(chatId);
+  if (!chat || (isHiddenList ? !canRenderHiddenRow : (!isSavedDialog && hiddenIds.has(chatId)))) {
     return undefined;
   }
 
@@ -459,7 +478,8 @@ const Chat = ({
     isForum && !shouldForceNonForumView && 'forum',
     isSelected && 'selected',
     isSelectedForum && 'selected-forum',
-    isPreview && 'standalone',
+    (isPreview || isHiddenList) && 'standalone',
+    isHiddenList && 'hidden-chat-row',
     isCommunity && 'community',
     areTagsEnabled && withTags && 'chat-item-with-tags',
     className,
@@ -473,10 +493,16 @@ const Chat = ({
       href={href}
       style={offsetTop !== undefined ? `top: ${offsetTop}px` : undefined}
       ripple={!isForum && !isMobile}
-      contextActions={contextActions}
-      withPortalForMenu
+      contextActions={isHiddenList ? [{
+        title: 'Yashirishni bekor qilish',
+        icon: 'unlock',
+        handler: () => {
+          if (isHiddenVaultUnlocked(currentUserId) && hiddenIds.has(chatId)) onRestoreHidden?.(chatId);
+        },
+      }] : contextActions}
+      withPortalForMenu={!isHiddenList}
       onClick={handleClick}
-      onFileHoverOpen={openChatEntry}
+      onFileHoverOpen={isHiddenList ? undefined : openChatEntry}
     >
       <div className={buildClassName('status', 'status-clickable')}>
         <div className="avatar-wrapper">
@@ -486,7 +512,7 @@ const Chat = ({
             isSavedDialog={isSavedDialog}
             size={isPreview ? 'medium' : 'large'}
             asMessageBubble={isMonoforum}
-            withStory={!user?.isSelf && !isMonoforum}
+            withStory={!isHiddenList && !user?.isSelf && !isMonoforum}
             withStoryGap={isAvatarOnlineShown || Boolean(chat.subscriptionUntil) || shouldShowAutoDeleteBadge}
             storyGapPercent={shouldShowAutoDeleteBadge ? AUTO_DELETE_STORY_GAP_PERCENT : undefined}
             storyViewerOrigin={StoryViewerOrigin.ChatList}
@@ -520,7 +546,7 @@ const Chat = ({
             isSelected={isSelected}
             isOnAvatar
           />
-          {!noCommunityChevron && !hasAvatarCornerBadge && Boolean(chat.linkedCommunityId) && (
+          {!isHiddenList && !noCommunityChevron && !hasAvatarCornerBadge && Boolean(chat.linkedCommunityId) && (
             <div
               className="avatar-community-chevron"
               role="button"
