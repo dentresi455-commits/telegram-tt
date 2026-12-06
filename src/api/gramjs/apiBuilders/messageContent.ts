@@ -148,6 +148,9 @@ export function buildMessageMediaContent(
   // Only a marker, not the media reference or thumbnail, reaches the message state.
   if (ttlSeconds && ttlSeconds > 0) {
     if (media instanceof GramJs.MessageMediaPhoto) {
+      if (!media.photo || media.photo instanceof GramJs.PhotoEmpty) {
+        return { ttlSeconds, action: { mediaType: 'action', type: 'expired', isPhoto: true } };
+      }
       return { ttlSeconds, disappearingMedia: { type: 'photo', isUnavailable: !(media.photo instanceof GramJs.Photo) } };
     }
     if (media instanceof GramJs.MessageMediaDocument && !media.voice && !media.round

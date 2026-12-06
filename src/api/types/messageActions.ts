@@ -362,6 +362,7 @@ export interface ApiMessageActionChannelJoined extends ActionMediaType {
 
 export interface ApiMessageActionExpiredContent extends ActionMediaType {
   type: 'expired';
+  isPhoto?: true;
   isVoice?: true;
   isRoundVideo?: true;
 }

@@ -343,7 +343,13 @@ export function updateChatMessage<T extends GlobalState>(
   }
 
   if (message && messageUpdate.isMediaUnread === false && hasMessageTtl(message)) {
-    if (message.content.voice) {
+    if (message.content.disappearingMedia?.type === 'photo') {
+      // A Telegram media-read update consumes the photo, just as it consumes a view-once voice.
+      messageUpdate.content = {
+        ttlSeconds: message.content.ttlSeconds,
+        action: { mediaType: 'action', type: 'expired', isPhoto: true },
+      };
+    } else if (message.content.voice) {
       messageUpdate.content = {
         action: {
           mediaType: 'action',
