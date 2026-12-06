@@ -1,0 +1,29 @@
+name: Publish SendoGram Desktop 1.0.0
+on:
+  push:
+    branches: [sendogram-desktop-windows]
+    paths: ['.github/workflows/publish-sendogram-desktop.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Retrieve verified Windows build
+        run: gh run download 47621407384 --name SendoGram-Windows-x64 --dir release
+      - name: Verify installer checksum
+        working-directory: release
+        run: sha256sum --check SendoGram-Setup.exe.sha256
+      - name: Publish versioned installer
+        working-directory: release
+        run: |
+          gh release create desktop-v1.0.0 SendoGram-Setup.exe SendoGram-Setup.exe.sha256 --target f9346e4e43012d9d7b052fb73af6ee220d82262b --title 'SendoGram Desktop 1.0.0' --notes 'Windows 10/11 x64. Unsigned installer; requires internet access to connect to SendoGram. Build and checksum verified.' --latest=false
+      - name: Check published asset
+        run: |
+          gh release view desktop-v1.0.0 --json assets,url
+          curl --fail --location --silent --show-error --head https://github.com/${GH_REPO}/releases/download/desktop-v1.0.0/SendoGram-Setup.exe
