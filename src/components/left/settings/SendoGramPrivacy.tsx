@@ -67,7 +67,7 @@ const SendoGramPrivacy = ({ accountId }: { accountId: string; chatId?: string })
       </Island>
       <p className="settings-item-description" dir="auto">
         Ko‘rinmas rejim uchta holatni boshqaradi. Server yoki boshqa qurilmalar onlayn holatini ko‘rsatishi mumkin.
-        O‘chirilgan xabarlar tarixi o‘chirilsa, yangi xabarlar saqlanmaydi, avval saqlanganlari chatda qoladi.
+        O‘chirilgan xabarlar tarixi har bir akkaunt uchun alohida yoqiladi. Faqat ilova oldindan qabul qilgan oddiy matnlar saqlanishi mumkin. O‘chirilgan xabarlar tarixi o‘chirilsa, yangi xabarlar saqlanmaydi, avval saqlanganlari chatda qoladi.
         Oddiy matnlar qurilmada son cheklovisiz saqlanadi. Xotira to‘lsa yoki brauzer ma’lumotlari tozalansa, tarix yo‘qolishi mumkin.
       </p>
     </>
