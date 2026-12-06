@@ -160,6 +160,7 @@ import focusEditableElement from '../../util/focusEditableElement';
 import { formatStarsAsIcon } from '../../util/localization/format';
 import { fetch } from '../../util/mediaLoader';
 import { MEMO_EMPTY_ARRAY } from '../../util/memo';
+import { isSendConfirmationEnabled } from '../../util/sendogramSendConfirmation';
 import { getServerTime } from '../../util/serverTime';
 import stopEvent from '../../util/stopEvent';
 import { getUtf8Length } from '../../util/text/textFormat';
@@ -2017,6 +2018,22 @@ const Composer = ({
     );
   });
 
+  const pendingSendoGramSendRef = useRef<(() => void) | undefined>();
+  const [isSendoGramSendConfirmationOpen, setIsSendoGramSendConfirmationOpen] = useState(false);
+  const closeSendoGramSendConfirmation = useLastCallback(() => {
+    pendingSendoGramSendRef.current = undefined;
+    setIsSendoGramSendConfirmationOpen(false);
+  });
+  const confirmSendoGramSend = useLastCallback(() => {
+    const pendingSend = pendingSendoGramSendRef.current;
+    closeSendoGramSendConfirmation();
+    pendingSend?.();
+  });
+
+  useEffect(() => {
+    closeSendoGramSendConfirmation();
+  }, [chatId, threadId, currentUserId, messageListType, closeSendoGramSendConfirmation]);
+
   const handleSendWithConfirmation = useLastCallback((
     isSilent = false,
     scheduledAt?: number,
@@ -2028,9 +2045,24 @@ const Composer = ({
       return;
     }
 
-    handleActionWithPaymentConfirmation(
+    const send = () => handleActionWithPaymentConfirmation(
       handleSend, isSilent, scheduledAt, scheduleRepeatPeriod, shouldSkipWebPagePreview, shouldSkipAiRewrite,
     );
+    if (isInMessageList && isForCurrentMessageList && !editingMessage && !scheduledAt
+      && !attachments.length && !activeRecording && !hasRichOnlyContent
+      && getHasInputContent() && isSendConfirmationEnabled(currentUserId)) {
+      if (pendingSendoGramSendRef.current) return;
+      const originalInput = getRichMessage();
+      const originalAccount = currentUserId;
+      pendingSendoGramSendRef.current = () => {
+        if (getGlobal().currentUserId !== originalAccount || getRichMessage() !== originalInput) return;
+        send();
+      };
+      setIsSendoGramSendConfirmationOpen(true);
+      return;
+    }
+
+    send();
   });
 
   // Runs after the render that applies `aiMessageToSend`, so content flags and the paid message count match it.
@@ -3861,6 +3893,14 @@ const Composer = ({
         shouldAutoApprove={shouldSingleMessageAutoApprove}
         setAutoApprove={setShouldSingleMessageAutoApprove}
         confirmHandler={singleMessagePaymentDialogHandler}
+      />
+      <ConfirmDialog
+        isOpen={isSendoGramSendConfirmationOpen}
+        title={lang.rawCode?.startsWith('uz') ? 'Xabar yuborilsinmi?' : 'Send message?'}
+        text={lang.rawCode?.startsWith('uz') ? 'Xabarni yuborishni tasdiqlang.' : 'Confirm before sending this message.'}
+        confirmLabel={lang.rawCode?.startsWith('uz') ? 'Yuborish' : 'Send'}
+        confirmHandler={confirmSendoGramSend}
+        onClose={closeSendoGramSendConfirmation}
       />
       <ConfirmDialog
         isOpen={isRemoveUnsupportedDialogOpen}
