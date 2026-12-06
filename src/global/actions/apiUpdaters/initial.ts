@@ -16,6 +16,7 @@ import { getShippingError, shouldClosePaymentModal } from '../../../util/getRead
 import { retryLocalization } from '../../../util/localization';
 import { getAccountsInfo, getAccountSlotUrl } from '../../../util/multiaccount';
 import { setServerTimeOffset } from '../../../util/serverTime';
+import { hasUsableSessionData } from '../../../util/sessionPersistence';
 import { updateSessionUserId } from '../../../util/sessions';
 import { finishWebLogin, rejectWebLogin } from '../../../util/webLogin';
 import { forceWebsync } from '../../../util/websync';
@@ -283,7 +284,7 @@ function onUpdateConnectionState<T extends GlobalState>(
 function onUpdateSession<T extends GlobalState>(global: T, actions: RequiredGlobalActions, update: ApiUpdateSession) {
   const { sessionData } = update;
   const { rememberMe, state } = global.auth;
-  const isEmpty = !sessionData || !sessionData.mainDcId;
+  const isEmpty = !hasUsableSessionData(sessionData);
 
   const isTest = sessionData?.isTest;
   if (isTest) {

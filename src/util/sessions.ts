@@ -19,6 +19,7 @@ import {
   ACCOUNT_SLOT, getAccountSlots, loadSlotSession, storeAccountData, updateSessionStorage,
 } from './multiaccount';
 import { lockPasscodeSessionStore } from './passcode';
+import { hasUsableSessionData } from './sessionPersistence';
 
 export function hasStoredSession() {
   if (checkSessionLocked()) return true;
@@ -43,6 +44,8 @@ export function hasStoredSession() {
 }
 
 export function storeSession(sessionData: ApiSessionData) {
+  // A partial DC migration/update must not overwrite a valid remembered session.
+  if (!hasUsableSessionData(sessionData)) return Promise.resolve();
   return updateSessionStorage(() => {
     const {
       mainDcId, keys, authKeyCreatedAt, tempAuthKey, isTest,
