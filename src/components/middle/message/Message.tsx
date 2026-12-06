@@ -635,7 +635,7 @@ const Message = ({
   const {
     photo = paidMediaPhoto, video = paidMediaVideo, audio,
     voice, document, sticker, contact,
-    invoice, location,
+    invoice, location, disappearingMedia,
     action, game, storyData, giveaway,
     giveawayResults, todo, dice, widget,
   } = getMessageContent(message);
@@ -870,7 +870,7 @@ const Message = ({
 
   const text = textMessage && getMessageContent(textMessage).text;
   // Unsupported media can keep the flag, but its plate has no caption to put above it
-  const isInvertedMedia = Boolean(message.isInvertedMedia) && !isUnsupported;
+  const isInvertedMedia = Boolean(message.isInvertedMedia) && !isUnsupported && !disappearingMedia;
 
   const replyToMsgId = messageReplyInfo?.replyToMsgId;
   const replyToPeerId = messageReplyInfo?.type === 'message' ? messageReplyInfo.replyToPeerId : undefined;
@@ -1712,6 +1712,19 @@ const Message = ({
   function renderInvertibleMediaContent(hasCustomAppendix: boolean) {
     const content = (
       <>
+        {disappearingMedia && (
+          <Button
+            size="smaller"
+            color="translucent"
+            disabled={Boolean(isOwn || disappearingMedia.isExpired || isInSelectMode || isPreview
+              || isQuickPreview || isScheduled || isAccountFrozen)}
+            shouldStopPropagation
+            onClick={() => getActions().openOneTimeMediaModal({ message })}
+          >
+            {disappearingMedia.isExpired ? 'Ko‘rish muddati tugagan' : disappearingMedia.type === 'photo'
+              ? '① Bir martalik rasm' : '① Bir martalik video'}
+          </Button>
+        )}
         {widget && (
           <Widget
             message={message}

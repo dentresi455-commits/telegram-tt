@@ -1,5 +1,6 @@
 export {
-  cancelWebTokenAuthorization, destroy, disconnect, downloadMedia, fetchCurrentUser, repairFileReference,
+  cancelWebTokenAuthorization, destroy, disconnect, downloadMedia, fetchCurrentUser, openDisappearingMedia,
+  repairFileReference,
   abortChatRequests, abortRequestGroup,
   setForceHttpTransport, setShouldDebugExportedSenders, setAllowHttpTransport, requestChannelDifference,
   setOpenedChannelIds, setLanguageCode,

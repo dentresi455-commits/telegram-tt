@@ -39,6 +39,14 @@ export function addWebPageMediaToLocalDb(webPage: GramJs.TypeWebPage) {
 }
 
 export function addMediaToLocalDb(media: GramJs.TypeMessageMedia, context?: MediaRepairContext) {
+  // Expiring photos and regular videos use a dedicated transient viewer.
+  // Never register their file references in the shared media database.
+  if ('ttlSeconds' in media && media.ttlSeconds && media.ttlSeconds > 0
+    && (media instanceof GramJs.MessageMediaPhoto
+      || (media instanceof GramJs.MessageMediaDocument && !media.voice && !media.round))) {
+    return;
+  }
+
   if (media instanceof GramJs.MessageMediaDocument && media.document) {
     const document = addMessageRepairInfo(media.document, context);
     addDocumentToLocalDb(document);

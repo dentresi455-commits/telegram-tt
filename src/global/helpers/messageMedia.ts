@@ -67,6 +67,7 @@ export function hasMessageMedia(message: MediaContainer) {
     || getMessageVoice(message)
     || getMessagePaidMedia(message)
     || message.content.widget
+    || message.content.disappearingMedia
   ));
 }
 
