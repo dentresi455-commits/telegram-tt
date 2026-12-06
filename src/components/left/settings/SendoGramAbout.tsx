@@ -9,16 +9,11 @@ import styles from './SendoGramAbout.module.scss';
 
 const SHARE_URL = 'https://sendogram-app.vercel.app/';
 const BUILD_ID = import.meta.env.TG_SENDOGRAM_BUILD as string | undefined;
-const STATS_URL = './sendogram-stats.json';
+const STATS_URL = '/api/sendogram-stats';
 
 type OwnProps = {
   isActive?: boolean;
   onReset: () => void;
-};
-
-type Stats = {
-  totalUsers: number | null;
-  activeUsers30d: number | null;
 };
 
 function readCount(value: unknown): number | null {
@@ -30,7 +25,7 @@ function formatCount(value: number | null) {
 }
 
 const SendoGramAbout = ({ isActive, onReset }: OwnProps) => {
-  const [stats, setStats] = useState<Stats>({ totalUsers: null, activeUsers30d: null });
+  const [totalUsers, setTotalUsers] = useState<number | null>(null);
   const [shareStatus, setShareStatus] = useState('');
 
   useHistoryBack({ isActive, onBack: onReset });
@@ -47,24 +42,19 @@ const SendoGramAbout = ({ isActive, onReset }: OwnProps) => {
         });
         if (!response.ok) throw new Error('Stats unavailable');
         const data = await response.json();
-        const totalUsers = readCount(data?.totalUsers);
-        const activeUsers30d = readCount(data?.activeUsers30d);
-        if (!controller.signal.aborted) {
-          setStats({
-            totalUsers,
-            activeUsers30d: totalUsers !== null && activeUsers30d !== null && activeUsers30d > totalUsers
-              ? null : activeUsers30d,
-          });
-        }
+        if (!controller.signal.aborted) setTotalUsers(readCount(data?.totalUsers));
       } catch {
-        if (!controller.signal.aborted) setStats({ totalUsers: null, activeUsers30d: null });
+        if (!controller.signal.aborted) setTotalUsers(null);
       }
     }
     void loadStats();
-    const timer = window.setInterval(() => { void loadStats(); }, 60000);
+    const refresh = () => { void loadStats(); };
+    const timer = window.setInterval(refresh, 15000);
+    window.addEventListener('sendogram-stats-updated', refresh);
     return () => {
       controller.abort();
       window.clearInterval(timer);
+      window.removeEventListener('sendogram-stats-updated', refresh);
     };
   }, [isActive]);
 
@@ -125,13 +115,26 @@ const SendoGramAbout = ({ isActive, onReset }: OwnProps) => {
         <IslandTitle>SendoGram statistikasi</IslandTitle>
         <Island>
           <div className={styles.stats}>
-            <div><strong>{formatCount(stats.totalUsers)}</strong><span>Jami foydalanuvchilar</span></div>
-            <div><strong>{formatCount(stats.activeUsers30d)}</strong><span>Faol (30 kun)</span></div>
+            <div>
+              <strong>{formatCount(totalUsers)}</strong>
+              <span>Jami qayd etilgan akkauntlar</span>
+            </div>
           </div>
         </Island>
-        {(stats.totalUsers === null || stats.activeUsers30d === null) && (
-          <IslandDescription>Statistika ma’lumotlari hozircha mavjud emas.</IslandDescription>
-        )}
+        <IslandDescription>
+          {totalUsers === null ? 'Statistika hozircha mavjud emas. '
+            : 'Rozilik bildirgan akkauntlar bir martadan hisoblanadi. '}
+          Hisoblagich yangilanishdan keyin yig‘ilgan, mijoz tomonidan bildirilgan ma’lumotlarga asoslanadi.
+        </IslandDescription>
+        <Island>
+          <Row
+            before={<RowIcon name="piechart-filled" color="blue" />}
+            title="Statistikaga qo‘shilish"
+            subtitle="Ixtiyoriy"
+            dividerInset={RowDividerInset.IconCompact}
+            onClick={() => window.dispatchEvent(new Event('sendogram-stats-consent-open'))}
+          />
+        </Island>
         <Island>
           <Row
             before={<RowIcon name="web-filled" color="blue" />}
