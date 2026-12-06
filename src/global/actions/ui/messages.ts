@@ -1085,7 +1085,8 @@ addActionHandler('openOneTimeMediaModal', (global, actions, payload): ActionRetu
   const { message, tabId = getCurrentTabId() } = payload;
   if (message.content.disappearingMedia) {
     const fresh = selectChatMessage(global, message.chatId, message.id);
-    if (!fresh?.content.disappearingMedia || fresh.content.disappearingMedia.isExpired || fresh.isOutgoing
+    if (!fresh?.content.disappearingMedia || fresh.content.disappearingMedia.isExpired
+      || fresh.content.disappearingMedia.isUnavailable || fresh.isOutgoing
       || fresh.isDeleting || global.passcode.isScreenLocked || global.auth.isLoggingOut
       || selectTabState(global, tabId).oneTimeMediaModal) return undefined;
   }
