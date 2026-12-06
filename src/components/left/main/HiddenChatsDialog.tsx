@@ -9,11 +9,13 @@ import {
 } from '../../../util/sendogramHiddenChats';
 
 import useSelector from '../../../hooks/data/useSelector';
-
-import Island from '../../gili/layout/Island';
-import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
+import useHistoryBack from '../../../hooks/useHistoryBack';
+import Icon from '../../common/icons/Icon';
 import Button from '../../ui/Button';
-import Modal from '../../ui/Modal';
+import Chat from './Chat';
+import { ChatAnimationTypes } from './hooks';
+
+import './HiddenChatsDialog.scss';
 
 type Request = { accountId: string; chatId?: string };
 
@@ -28,6 +30,8 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState('');
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const isPageOpen = Boolean(request) && !isScreenLocked;
+  const showChats = isPageOpen && isUnlocked && isHiddenVaultUnlocked(accountId);
 
   function resetDialog() {
     setRequest(undefined);
@@ -55,6 +59,8 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
     closeProtectedChat();
     resetDialog();
   }
+
+  useHistoryBack({ isActive: isPageOpen, onBack: handleClose });
 
   useEffect(() => {
     function onRequest(event: Event) {
@@ -133,16 +139,20 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
   }
 
   function openHidden(id: string) {
-    if (!permitHiddenChat(accountId, id)) return;
+    if (isBusy || !permitHiddenChat(accountId, id)) return;
     openChat({ id, shouldReplaceHistory: true });
     resetDialog();
   }
 
   async function restoreHidden(id: string) {
-    if (isBusy) return;
+    if (isBusy || !isHiddenVaultUnlocked(accountId)) return;
     setIsBusy(true);
     try {
-      if (await changeHiddenChatWithPushRules(accountId, id, false)) setHiddenIds(getHiddenChatIds(accountId));
+      if (await changeHiddenChatWithPushRules(accountId, id, false)) {
+        if (isHiddenVaultUnlocked(accountId)) setHiddenIds(getHiddenChatIds(accountId));
+      } else {
+        setError('Chatni qaytarib bo‘lmadi.');
+      }
     } catch {
       setError('Chatni qaytarib bo‘lmadi.');
     } finally {
@@ -150,52 +160,83 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
     }
   }
 
-  if (!request) return undefined;
+  if (!isPageOpen || !request) return undefined;
   const isSetup = !hasHiddenPin(accountId);
   return (
-    <Modal isOpen title={isUnlocked ? 'Yashirin chatlar' : isSetup ? 'Maxsus PIN-kod' : 'PIN-kod'} onClose={handleClose}
-      hasCloseButton noFreezeOnClose>
-      {isUnlocked && isHiddenVaultUnlocked(accountId) ? (
-        <>
-          {hiddenIds.length ? (
-            <Island>
-              {hiddenIds.map((id) => {
-                const { chats, users } = getGlobal();
-                const user = users.byId[id];
-                const title = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || chats.byId[id]?.title || 'Chat';
-                return (
-                  <div key={id}>
-                    <Row before={<RowIcon name="lock-filled" color="purple" />} title={title}
-                      dividerInset={RowDividerInset.IconCompact} onClick={() => openHidden(id)} />
-                    <Button fluid color="translucent" size="smaller" disabled={isBusy} onClick={() => void restoreHidden(id)}>Yashirishni bekor qilish</Button>
-                  </div>
-                );
-              })}
-            </Island>
-          ) : <p>Yashirin chatlar yo‘q.</p>}
-          <Button fluid onClick={handleClose}>Qulflash</Button>
-        </>
-      ) : (
-        <>
-          <p>{isSetup
-            ? '6 raqamli PIN-kod yarating. Keyin qidiruv belgisiga ketma-ket uch marta bosib, PIN orqali kiring.'
-            : 'Davom etish uchun maxsus PIN-kodni kiriting.'}</p>
-          <p className="settings-item-description">PIN faqat ushbu qurilmada ishlaydi. Telegram xabarlari alohida shifrlanmaydi. Manzili aniqlanmaydigan fon bildirishnomalari ham vaqtincha yashirilishi mumkin.</p>
-          <input className="form-control" type="password" inputMode="numeric" autoComplete="off"
-            aria-label="PIN-kod" placeholder="PIN-kod" maxLength={6} value={pin} disabled={isBusy}
-            onInput={(event: React.ChangeEvent<HTMLInputElement>) => setPin(event.currentTarget.value.replace(/\D/g, '').slice(0, 6))} />
-          {isSetup && (
-            <input className="form-control" type="password" inputMode="numeric" autoComplete="off"
-              aria-label="PIN-kodni tasdiqlash" placeholder="PIN-kodni tasdiqlang" maxLength={6}
-              value={confirmation} disabled={isBusy}
-              onInput={(event: React.ChangeEvent<HTMLInputElement>) => setConfirmation(event.currentTarget.value.replace(/\D/g, '').slice(0, 6))} />
+    <section className="HiddenChatsPage" data-testid="hidden-chats-page" aria-label={showChats ? 'Yashirin chatlar' : 'PIN-kod'}>
+      <header className="left-header hidden-chats-header">
+        <button type="button" className="hidden-chats-nav hidden-chats-back" onClick={handleClose} aria-label="Orqaga">
+          <Icon name="arrow-left" />
+          <span>Orqaga</span>
+        </button>
+        <h3>{showChats ? 'Yashirin chatlar' : isSetup ? 'Maxsus PIN-kod' : 'PIN-kod'}</h3>
+        {showChats ? (
+          <button type="button" className="hidden-chats-nav hidden-chats-lock" onClick={handleClose}>Qulflash</button>
+        ) : (
+          <span className="hidden-chats-nav-placeholder" />
+        )}
+      </header>
+      {showChats ? (
+        <div className="hidden-chats-list custom-scroll" data-testid="hidden-chats-list">
+          {hiddenIds.length ? hiddenIds.map((id) => (
+            <Chat
+              key={id}
+              chatId={id}
+              isHiddenList
+              animationType={ChatAnimationTypes.None}
+              orderDiff={0}
+              shiftDiff={0}
+              onOpenHidden={openHidden}
+              onRestoreHidden={restoreHidden}
+            />
+          )) : (
+            <div className="hidden-chats-empty">Yashirin chatlar yo‘q</div>
           )}
-          <Button fluid isLoading={isBusy} disabled={pin.length !== 6 || (isSetup && confirmation.length !== 6)}
-            onClick={() => void submitPin()}>{isSetup ? 'Tasdiqlash' : 'Ochish'}</Button>
-        </>
+          {error && <p className="hidden-chats-error" role="alert">{error}</p>}
+        </div>
+      ) : (
+        <div className="hidden-chats-pin custom-scroll">
+          <div className="hidden-chats-pin-content">
+            <div className="hidden-chats-lock-symbol"><Icon name="lock-filled" /></div>
+            <h2>{isSetup ? 'PIN-kod yarating' : 'PIN-kodni kiriting'}</h2>
+            <p>{isSetup
+              ? '6 raqamli PIN-kod yarating. Keyin qidiruv belgisiga uch marta bosib, PIN orqali kiring.'
+              : 'Yashirin chatlarga kirish uchun 6 raqamli PIN-kodni kiriting.'}</p>
+            <form onSubmit={(event: React.FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              if (pin.length === 6 && (!isSetup || confirmation.length === 6)) void submitPin();
+            }}>
+              <label className="hidden-chats-pin-label">
+                <span>PIN-kod</span>
+                <input type="password" inputMode="numeric" autoComplete="off"
+                  aria-label="PIN-kod" placeholder="○ ○ ○ ○ ○ ○" maxLength={6} value={pin} disabled={isBusy}
+                  onInput={(event: React.ChangeEvent<HTMLInputElement>) => setPin(event.currentTarget.value.replace(/\D/g, '').slice(0, 6))}
+                />
+              </label>
+              {isSetup && (
+                <label className="hidden-chats-pin-label">
+                  <span>PIN-kodni tasdiqlang</span>
+                  <input type="password" inputMode="numeric" autoComplete="off" aria-label="PIN-kodni tasdiqlash"
+                    placeholder="○ ○ ○ ○ ○ ○" maxLength={6} value={confirmation} disabled={isBusy}
+                    onInput={(event: React.ChangeEvent<HTMLInputElement>) => setConfirmation(event.currentTarget.value.replace(/\D/g, '').slice(0, 6))}
+                  />
+                </label>
+              )}
+              {error && <p className="hidden-chats-error" role="alert">{error}</p>}
+              <Button type="submit" fluid noForcedUpperCase isLoading={isBusy}
+                disabled={pin.length !== 6 || (isSetup && confirmation.length !== 6)}
+              >
+                {isSetup ? 'Tasdiqlash' : 'Ochish'}
+              </Button>
+            </form>
+            {isSetup && (
+              <p className="hidden-chats-hint">PIN faqat ushbu qurilmada ishlaydi. Xabarlar alohida shifrlanmaydi.
+                Manzili aniqlanmaydigan fon bildirishnomalari ham yashirilishi mumkin.</p>
+            )}
+          </div>
+        </div>
       )}
-      {error && <p role="alert">{error}</p>}
-    </Modal>
+    </section>
   );
 }
 
