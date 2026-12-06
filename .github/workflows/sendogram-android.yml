@@ -32,7 +32,9 @@ jobs:
           echo "Android SDK: $ANDROID_HOME"
           test -d "$ANDROID_HOME/platforms"
           ls "$ANDROID_HOME/platforms"
-          sdkmanager --version
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -path "*/bin/sdkmanager" | sort -V | tail -n 1)
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" --version
       - name: Check required configuration
         run: |
           test -n "$TELEGRAM_API_ID" && test -n "$TELEGRAM_API_HASH" || {
