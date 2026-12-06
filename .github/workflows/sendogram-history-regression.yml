@@ -17,4 +17,7 @@ jobs:
         with:
           node-version: '26'
       - run: npm ci
-      - run: npm test -- src/util/sendogramPrivacy.test.ts
+      - name: Test local history in isolated browser-like storage environment
+        run: |
+          printf '%s\n' "import { defineConfig } from 'vitest/config';" "export default defineConfig({ test: { environment: 'jsdom' } });" > vitest.sendogram-history.config.mts
+          npx --no-install vitest run --config vitest.sendogram-history.config.mts src/util/sendogramPrivacy.test.ts
