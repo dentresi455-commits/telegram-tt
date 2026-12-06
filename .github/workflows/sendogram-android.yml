@@ -27,7 +27,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - name: Verify preinstalled Android SDK
+        run: |
+          echo "Android SDK: $ANDROID_HOME"
+          test -d "$ANDROID_HOME/platforms"
+          ls "$ANDROID_HOME/platforms"
+          sdkmanager --version
       - name: Check required configuration
         run: |
           test -n "$TELEGRAM_API_ID" && test -n "$TELEGRAM_API_HASH" || {
