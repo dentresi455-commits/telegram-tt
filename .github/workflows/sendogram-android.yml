@@ -44,7 +44,8 @@ jobs:
       - name: Install dependencies
         run: |
           npm install -g npm@12
-          npm ci
+          npm install --package-lock-only --no-audit --no-fund
+          npm ci --no-audit --no-fund
       - name: Build bundled frontend
         run: |
           npm run build:production
