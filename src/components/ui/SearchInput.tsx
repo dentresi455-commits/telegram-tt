@@ -40,6 +40,7 @@ type OwnProps = {
   withBackIcon?: boolean;
   variant?: 'island';
   onChange: (value: string) => void;
+  onPrivateAccess?: NoneToVoidFunction;
   onStartBackspace?: NoneToVoidFunction;
   onReset?: NoneToVoidFunction;
   onFocus?: NoneToVoidFunction;
@@ -73,6 +74,7 @@ const SearchInput = ({
   withBackIcon,
   variant,
   onChange,
+  onPrivateAccess,
   onStartBackspace,
   onReset,
   onFocus,
@@ -89,6 +91,18 @@ const SearchInput = ({
   }
 
   const [isInputFocused, markInputFocused, unmarkInputFocused] = useFlag(focused);
+  const privateTapRef = useRef({ count: 0, time: 0 });
+  const handlePrivateTap = useLastCallback(() => {
+    if (!onPrivateAccess) return;
+    const now = Date.now();
+    const state = privateTapRef.current!;
+    state.count = now - state.time < 650 ? state.count + 1 : 1;
+    state.time = now;
+    if (state.count === 3) {
+      state.count = 0;
+      onPrivateAccess();
+    }
+  });
 
   useInputFocusOnOpen(inputRef, autoFocusSearch, unmarkInputFocused);
 
@@ -171,7 +185,7 @@ const SearchInput = ({
         ) : withBackIcon ? (
           <Icon name="arrow-left" className="back-icon" onClick={onReset} />
         ) : (
-          <Icon name="search" className="search-icon" />
+          <Icon name="search" className="search-icon" onClick={onPrivateAccess ? handlePrivateTap : undefined} />
         )}
       </Transition>
       <div>{children}</div>
