@@ -100,7 +100,6 @@ import PremiumMainModal from './premium/PremiumMainModal.async';
 import StarsGiftingPickerModal from './premium/StarsGiftingPickerModal.async';
 import ConfettiContainer from './visualEffects/ConfettiContainer';
 import WaveContainer from './visualEffects/WaveContainer';
-import SendoGramStatsConsent from './SendoGramStatsConsent';
 
 import './Main.scss';
 import backgroundStyles from '../../styles/_patternBackground.module.scss';
@@ -663,9 +662,6 @@ const Main = ({
         <div className="tauri-drag-region" data-tauri-drag-region />
       )}
       <FoldersSidebar isMobile={isMobile} isActive={isFoldersSidebarShown} />
-      {isSynced && hasCurrentUser && currentUserId && !IS_TAURI && (
-        <SendoGramStatsConsent key={currentUserId} accountId={currentUserId} shouldPrompt={Boolean(isMasterTab)} />
-      )}
       <LeftColumn ref={leftColumnRef} isFoldersSidebarShown={isFoldersSidebarShown} />
       <MiddleColumn
         leftColumnRef={leftColumnRef}

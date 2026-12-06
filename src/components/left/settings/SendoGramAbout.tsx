@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from '../../../lib/teact/teact';
+import { memo, useState } from '../../../lib/teact/teact';
 
 import useHistoryBack from '../../../hooks/useHistoryBack';
 
@@ -9,54 +9,16 @@ import styles from './SendoGramAbout.module.scss';
 
 const SHARE_URL = 'https://sendogram-app.vercel.app/';
 const BUILD_ID = import.meta.env.TG_SENDOGRAM_BUILD as string | undefined;
-const STATS_URL = '/api/sendogram-stats';
 
 type OwnProps = {
   isActive?: boolean;
   onReset: () => void;
 };
 
-function readCount(value: unknown): number | null {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
-}
-
-function formatCount(value: number | null) {
-  return value === null ? '—' : new Intl.NumberFormat('uz-UZ').format(value);
-}
-
 const SendoGramAbout = ({ isActive, onReset }: OwnProps) => {
-  const [totalUsers, setTotalUsers] = useState<number | null>(null);
   const [shareStatus, setShareStatus] = useState('');
 
   useHistoryBack({ isActive, onBack: onReset });
-
-  useEffect(() => {
-    if (!isActive) return undefined;
-    const controller = new AbortController();
-    async function loadStats() {
-      try {
-        const response = await fetch(STATS_URL, {
-          cache: 'no-store',
-          credentials: 'omit',
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error('Stats unavailable');
-        const data = await response.json();
-        if (!controller.signal.aborted) setTotalUsers(readCount(data?.totalUsers));
-      } catch {
-        if (!controller.signal.aborted) setTotalUsers(null);
-      }
-    }
-    void loadStats();
-    const refresh = () => { void loadStats(); };
-    const timer = window.setInterval(refresh, 15000);
-    window.addEventListener('sendogram-stats-updated', refresh);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      window.removeEventListener('sendogram-stats-updated', refresh);
-    };
-  }, [isActive]);
 
   async function handleShare() {
     setShareStatus('');
@@ -111,29 +73,6 @@ const SendoGramAbout = ({ isActive, onReset }: OwnProps) => {
           <h3>Ochilov Sultonbek Baxromjon o‘g‘li</h3>
           <p>SendoGram loyihasi asoschisi va yaratuvchisi</p>
           <span className={styles.founderBadge}>✦ FOUNDER</span>
-        </Island>
-        <IslandTitle>SendoGram statistikasi</IslandTitle>
-        <Island>
-          <div className={styles.stats}>
-            <div>
-              <strong>{formatCount(totalUsers)}</strong>
-              <span>Jami qayd etilgan akkauntlar</span>
-            </div>
-          </div>
-        </Island>
-        <IslandDescription>
-          {totalUsers === null ? 'Statistika hozircha mavjud emas. '
-            : 'Rozilik bildirgan akkauntlar bir martadan hisoblanadi. '}
-          Hisoblagich yangilanishdan keyin yig‘ilgan, mijoz tomonidan bildirilgan ma’lumotlarga asoslanadi.
-        </IslandDescription>
-        <Island>
-          <Row
-            before={<RowIcon name="piechart-filled" color="blue" />}
-            title="Statistikaga qo‘shilish"
-            subtitle="Ixtiyoriy"
-            dividerInset={RowDividerInset.IconCompact}
-            onClick={() => window.dispatchEvent(new Event('sendogram-stats-consent-open'))}
-          />
         </Island>
         <Island>
           <Row

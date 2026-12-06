@@ -98,27 +98,6 @@
   background: #fff1ca;
 }
 
-.stats {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0.65rem 0;
-  text-align: center;
-}
-
-.stats > div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.3rem;
-}
-
-.stats strong {
-  font-size: 2.25rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-primary);
-}
-
-.stats span,
 .shareLink,
 .footer {
   font-size: 0.8rem;
