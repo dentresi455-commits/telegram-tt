@@ -21,6 +21,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Use the verified canonical web logo
+        shell: bash
+        run: |
+          git fetch --depth=1 origin b127f3bf17816938aabb07bcef348828cf3eaf88
+          git show b127f3bf17816938aabb07bcef348828cf3eaf88:public/sendogram-icon.webp > public/sendogram-icon.webp
+          test "$(git hash-object public/sendogram-icon.webp)" = "a081ec665a8b79248752094fc364ecf588b788e1"
       - name: Prepare and validate transparent Windows icon
         run: |
           python -m pip install Pillow
