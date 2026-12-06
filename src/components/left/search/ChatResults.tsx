@@ -25,6 +25,7 @@ import sortChatIds from '../../common/helpers/sortChatIds';
 import useAppLayout from '../../../hooks/useAppLayout';
 import useContextMenuHandlers from '../../../hooks/useContextMenuHandlers';
 import useEffectOnce from '../../../hooks/useEffectOnce';
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
 import useHorizontalScroll from '../../../hooks/useHorizontalScroll';
 import { useIntersectionObserver } from '../../../hooks/useIntersectionObserver';
 import useLang from '../../../hooks/useLang';
@@ -216,6 +217,7 @@ const ChatResults: FC<OwnProps & StateProps> = ({
     );
   }
 
+  const hiddenIds = useHiddenChatIds();
   const localResults = useMemo(() => {
     if (!isChannelList && (!searchQuery || (searchQuery.startsWith('@') && searchQuery.length < 2))) {
       return MEMO_EMPTY_ARRAY;
@@ -232,7 +234,7 @@ const ChatResults: FC<OwnProps & StateProps> = ({
     });
     const localChatIds = filterPeersByQuery({ ids: filteredChatIds, query: searchQuery, type: 'chat' });
 
-    if (isChannelList) return localChatIds;
+    if (isChannelList) return localChatIds.filter((id) => !hiddenIds.has(id));
 
     const contactIdsWithMe = [
       ...(currentUserId ? [currentUserId] : []),
@@ -251,8 +253,8 @@ const ChatResults: FC<OwnProps & StateProps> = ({
     return unique([
       ...sortChatIds(localPeerIds, undefined, currentUserId ? [currentUserId] : undefined),
       ...sortChatIds(accountPeerIds || []),
-    ]);
-  }, [searchQuery, currentUserId, contactIds, accountPeerIds, isChannelList]);
+    ]).filter((id) => !hiddenIds.has(id));
+  }, [searchQuery, currentUserId, contactIds, accountPeerIds, isChannelList, hiddenIds]);
 
   useHorizontalScroll(chatSelectionRef, !localResults.length || isChannelList, true);
 
@@ -270,8 +272,8 @@ const ChatResults: FC<OwnProps & StateProps> = ({
       return chat && isChatChannel(chat);
     });
 
-    return sortChatIds(filteredIds, true);
-  }, [globalPeerIds, isChannelList, searchQuery]);
+    return sortChatIds(filteredIds.filter((id) => !hiddenIds.has(id)), true);
+  }, [globalPeerIds, isChannelList, searchQuery, hiddenIds]);
 
   const foundMessages = useMemo(() => {
     if ((!searchQuery && !searchDate) || !foundIds || foundIds.length === 0) {
@@ -284,6 +286,7 @@ const ChatResults: FC<OwnProps & StateProps> = ({
     return foundIds
       .map((id) => {
         const [chatId, messageId] = parseSearchResultKey(id);
+        if (hiddenIds.has(chatId)) return undefined;
         const chat = chatsById[chatId];
         if (!chat) return undefined;
         if (isChannelList && !isChatChannel(chat)) return undefined;
@@ -291,7 +294,7 @@ const ChatResults: FC<OwnProps & StateProps> = ({
         return globalMessagesByChatId?.[chatId]?.byId[messageId];
       })
       .filter(Boolean);
-  }, [searchQuery, searchDate, foundIds, isChannelList, globalMessagesByChatId]);
+  }, [searchQuery, searchDate, foundIds, isChannelList, globalMessagesByChatId, hiddenIds]);
 
   useEffect(() => {
     if (!searchQuery) return;
@@ -429,7 +432,7 @@ const ChatResults: FC<OwnProps & StateProps> = ({
             )}
             {lang('DialogListSearchSectionGlobal')}
           </h3>
-          {sponsoredPeer && (
+          {sponsoredPeer && !hiddenIds.has(sponsoredPeer.peerId) && (
             <LeftSearchResultSponsored sponsoredPeer={sponsoredPeer} observeIntersection={observe} />
           )}
           {globalResults.map((id, index) => {
@@ -452,7 +455,7 @@ const ChatResults: FC<OwnProps & StateProps> = ({
           <h3 className="section-heading" dir={lang.isRtl ? 'auto' : undefined}>
             {lang('SearchResultRecommendedChannels')}
           </h3>
-          {suggestedChannelIds.map((id) => {
+          {suggestedChannelIds.filter((id) => !hiddenIds.has(id)).map((id) => {
             return (
               <LeftSearchResultChat
                 chatId={id}
