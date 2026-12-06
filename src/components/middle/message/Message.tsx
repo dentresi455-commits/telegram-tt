@@ -834,7 +834,8 @@ const Message = ({
   }, [message.isDeleting]);
 
   const textMessage = album?.hasMultipleCaptions ? undefined : (album?.captionMessage || message);
-  const hasTextContent = textMessage && hasMessageText(textMessage);
+  const hasTextContent = textMessage && (disappearingMedia
+    ? Boolean(textMessage.content.text?.text) : hasMessageText(textMessage));
   const hasText = hasTextContent || hasFactCheck;
 
   const containerClassName = buildClassName(
@@ -1714,6 +1715,7 @@ const Message = ({
       <>
         {disappearingMedia && (
           <Button
+            className={buildClassName('disappearing-media-card', disappearingMedia.isExpired && 'is-expired')}
             size="smaller"
             color="translucent"
             disabled={Boolean(isOwn || disappearingMedia.isExpired || isInSelectMode || isPreview
@@ -1721,8 +1723,13 @@ const Message = ({
             shouldStopPropagation
             onClick={() => getActions().openOneTimeMediaModal({ message })}
           >
-            {disappearingMedia.isExpired ? 'Ko‘rish muddati tugagan' : disappearingMedia.type === 'photo'
-              ? '① Bir martalik rasm' : '① Bir martalik video'}
+            {!disappearingMedia.isExpired && (
+              <span className="disappearing-media-icon" aria-hidden="true">1</span>
+            )}
+            <span className="disappearing-media-label">
+              {disappearingMedia.isExpired ? 'Ko‘rilgan' : disappearingMedia.type === 'photo'
+                ? 'Bir martalik rasm' : 'Bir martalik video'}
+            </span>
           </Button>
         )}
         {widget && (
