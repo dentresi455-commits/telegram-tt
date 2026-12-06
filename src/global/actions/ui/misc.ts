@@ -16,6 +16,7 @@ import { shouldShowErrorDialog } from '../../../util/getReadableErrorText';
 import { areSortedArraysEqual, compact, unique } from '../../../util/iteratees';
 import { getTranslationFn, refreshFromCache } from '../../../util/localization';
 import updateIcon from '../../../util/updateIcon';
+import { isHiddenChat } from '../../../util/sendogramHiddenChats';
 import { setPageTitle, setPageTitleInstant } from '../../../util/updatePageTitle';
 import {
   canEditMediaInEditor, getAllowedAttachmentOptions, getChatTitle, runForFocusedTabs,
@@ -858,7 +859,8 @@ addActionHandler('updatePageTitle', (global, actions, payload): ActionReturnType
 
   const messageList = selectCurrentMessageList(global, tabId);
 
-  if (messageList && canDisplayChatInTitle && !global.passcode.isScreenLocked) {
+  if (messageList && canDisplayChatInTitle && !global.passcode.isScreenLocked
+    && !isHiddenChat(currentUserId, messageList.chatId)) {
     const { chatId, threadId } = messageList;
     const currentChat = selectChat(global, chatId);
     if (currentChat) {

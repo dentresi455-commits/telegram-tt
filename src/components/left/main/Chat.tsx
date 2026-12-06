@@ -54,6 +54,7 @@ import { useSelectorSignal, useShallowSelector } from '../../../hooks/data/useSe
 import useAppLayout from '../../../hooks/useAppLayout';
 import useChatContextActions from '../../../hooks/useChatContextActions';
 import useEnsureMessage from '../../../hooks/useEnsureMessage';
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
 import { useFastClick } from '../../../hooks/useFastClick';
 import useFlag from '../../../hooks/useFlag';
 import { useIsIntersecting } from '../../../hooks/useIntersectionObserver';
@@ -188,6 +189,7 @@ const Chat = ({
   } = getActions();
 
   const lang = useLang();
+  const hiddenIds = useHiddenChatIds();
 
   // The row itself acts on the same fast-click phase, so a plain `onClick` here
   // would let the chat open first and delay the panel
@@ -433,7 +435,7 @@ const Chat = ({
     return `#${createLocationHash(chatId, 'thread', MAIN_THREAD_ID)}`;
   }, [isCommunity, chatId, currentUserId, isSavedDialog]);
 
-  if (!chat) {
+  if (!chat || (!isSavedDialog && hiddenIds.has(chatId))) {
     return undefined;
   }
 

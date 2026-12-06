@@ -15,6 +15,7 @@ import { MAIN_THREAD_ID } from '../../api/types';
 
 import { DEBUG, IS_TEST, MESSAGE_LIST_SLICE, MESSAGE_LIST_VIEWPORT_LIMIT, TMP_CHAT_ID } from '../../config';
 import { areDeepEqual } from '../../util/areDeepEqual';
+import { canOpenHiddenChat } from '../../util/sendogramHiddenChats';
 import { addTimestampEntities } from '../../util/dates/timestamp';
 import { getCurrentTabId } from '../../util/establishMultitabRole';
 import {
@@ -106,6 +107,8 @@ export function updateCurrentMessageList<T extends GlobalState>(
   } else {
     newMessageLists = messageLists.slice(0, -1);
   }
+
+  newMessageLists = newMessageLists.filter((list) => canOpenHiddenChat(global.currentUserId, list.chatId));
 
   const previousList = messageLists[messageLists.length - 1];
   const nextList = newMessageLists[newMessageLists.length - 1];

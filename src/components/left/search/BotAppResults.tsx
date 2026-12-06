@@ -1,3 +1,4 @@
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
 import {
   memo, useCallback, useMemo, useRef,
   useState,
@@ -53,13 +54,15 @@ const BotAppResults = ({
 
   const [shouldShowMoreMine, setShouldShowMoreMine] = useState<boolean>(false);
 
+  const hiddenIds = useHiddenChatIds();
+  const visibleRecentBotIds = recentBotIds?.filter((id) => !hiddenIds.has(id));
   const filteredFoundIds = useMemo(() => {
     if (!foundIds) return [];
     const recentSet = new Set(recentBotIds);
-    const withoutRecent = foundIds.filter((id) => !recentSet.has(id));
+    const withoutRecent = foundIds.filter((id) => !recentSet.has(id) && !hiddenIds.has(id));
 
     return filterPeersByQuery({ ids: withoutRecent, query: searchQuery, type: 'user' });
-  }, [foundIds, recentBotIds, searchQuery]);
+  }, [foundIds, recentBotIds, searchQuery, hiddenIds]);
 
   const handleChatClick = useLastCallback((id: string) => {
     openChatWithInfo({ id, shouldReplaceHistory: true });
@@ -101,17 +104,17 @@ const BotAppResults = ({
             description={lang('ChatListSearchNoResultsDescription')}
           />
         )}
-        {canRenderContents && !searchQuery && Boolean(recentBotIds?.length) && (
+        {canRenderContents && !searchQuery && Boolean(visibleRecentBotIds?.length) && (
           <Island className="search-island search-section">
             <h3 className="section-heading">
-              {recentBotIds.length > LESS_LIST_ITEMS_AMOUNT && (
+              {visibleRecentBotIds!.length > LESS_LIST_ITEMS_AMOUNT && (
                 <Link className="Link" onClick={handleToggleShowMoreMine}>
                   {lang(shouldShowMoreMine ? 'ChatListSearchShowLess' : 'ChatListSearchShowMore')}
                 </Link>
               )}
               {lang('SearchAppsMine')}
             </h3>
-            {recentBotIds.map((id, index) => {
+            {visibleRecentBotIds!.map((id, index) => {
               if (!shouldShowMoreMine && index >= LESS_LIST_ITEMS_AMOUNT) {
                 return undefined;
               }

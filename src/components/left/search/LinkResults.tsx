@@ -1,3 +1,4 @@
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
 import {
   memo, useCallback, useMemo, useRef,
 } from '../../../lib/teact/teact';
@@ -70,6 +71,7 @@ const LinkResults = ({
   // eslint-disable-next-line react-hooks-static-deps/exhaustive-deps -- `searchQuery` is required to prevent infinite message loading
   }, [searchQuery]);
 
+  const hiddenIds = useHiddenChatIds();
   const foundMessages = useMemo(() => {
     if (!foundIds || !globalMessagesByChatId) {
       return MEMO_EMPTY_ARRAY;
@@ -77,10 +79,11 @@ const LinkResults = ({
 
     return foundIds.map((id) => {
       const [chatId, messageId] = parseSearchResultKey(id);
+      if (hiddenIds.has(chatId)) return undefined;
 
       return globalMessagesByChatId[chatId]?.byId[messageId];
     }).filter(Boolean);
-  }, [globalMessagesByChatId, foundIds]);
+  }, [globalMessagesByChatId, foundIds, hiddenIds]);
 
   const handleMessageFocus = useCallback((message: ApiMessage) => {
     focusMessage({ chatId: message.chatId, messageId: message.id });
@@ -138,14 +141,14 @@ const LinkResults = ({
         noFastList
       >
         {!canRenderContents && <Loading />}
-        {canRenderContents && (!foundIds || foundIds.length === 0) && (
+        {canRenderContents && (!foundMessages.length) && (
           <NothingFound
             withSticker
             text={lang('ChatListSearchNoResults')}
             description={lang('ChatListSearchNoResultsDescription')}
           />
         )}
-        {canRenderContents && foundIds && foundIds.length > 0 && (
+        {canRenderContents && foundMessages.length > 0 && (
           <Island className="search-island">
             {renderList()}
           </Island>

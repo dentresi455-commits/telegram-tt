@@ -17,6 +17,7 @@ import { IS_TOUCH_ENV } from '../../../util/browser/windowEnvironment';
 import { copyTextToClipboardFromPromise } from '../../../util/clipboard';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { compact } from '../../../util/iteratees';
+import { isHiddenChat } from '../../../util/sendogramHiddenChats';
 import { clearMediaSession } from '../../../util/mediaSession';
 import { Bundles, loadBundle } from '../../../util/moduleLoader';
 import {
@@ -1349,6 +1350,7 @@ addActionHandler('updateSharePreparedMessageModalSendArgs', async (global, actio
 
 addActionHandler('openQuickPreview', (global, actions, payload): ActionReturnType => {
   const { id: chatId, threadId, tabId = getCurrentTabId() } = payload;
+  if (isHiddenChat(global.currentUserId, chatId)) return;
 
   return updateTabState(global, {
     quickPreview: { chatId, threadId },

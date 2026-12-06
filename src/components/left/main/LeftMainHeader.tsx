@@ -1,7 +1,7 @@
 import {
   memo, useEffect, useMemo,
 } from '../../../lib/teact/teact';
-import { getActions, withGlobal } from '../../../global';
+import { getActions, getGlobal, withGlobal } from '../../../global';
 
 import type { GlobalState } from '../../../global/types';
 import type { ThemeKey } from '../../../types';
@@ -21,6 +21,7 @@ import { IS_MAC_OS } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
 import captureEscKeyListener from '../../../util/captureEscKeyListener';
 import { formatDateTime, secondsToDate } from '../../../util/localization/dateFormat';
+import { hasHiddenPin, requestHiddenChats } from '../../../util/sendogramHiddenChats';
 
 import useAppLayout from '../../../hooks/useAppLayout';
 import useConnectionStatus from '../../../hooks/useConnectionStatus';
@@ -274,6 +275,10 @@ const LeftMainHeader = ({
           autoComplete="off"
           canClose={Boolean(globalSearchChatId || searchDate)}
           onChange={onSearchQuery}
+          onPrivateAccess={content === LeftColumnContent.ChatList || content === LeftColumnContent.GlobalSearch ? () => {
+            const id = getGlobal().currentUserId;
+            if (id && hasHiddenPin(id)) requestHiddenChats(id);
+          } : undefined}
           onReset={onReset}
           onFocus={handleSearchFocus}
           onSpinnerClick={connectionStatusPosition === 'minimized' ? toggleConnectionStatus : undefined}

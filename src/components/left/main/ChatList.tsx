@@ -25,6 +25,7 @@ import useTopOverscroll from '../../../hooks/scroll/useTopOverscroll';
 import {
   useFolderManagerForOrderedIds, useFolderManagerForUnreadOrderedIds,
 } from '../../../hooks/useFolderManager';
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
 import useInfiniteScroll from '../../../hooks/useInfiniteScroll';
 import { useIntersectionObserver } from '../../../hooks/useIntersectionObserver';
 import useKeyboardShortcuts from '../../../hooks/useKeyboardShortcuts';
@@ -106,7 +107,10 @@ const ChatList = ({
 
   const folderOrderedIds = useFolderManagerForOrderedIds(resolvedFolderId);
   const unreadOrderedIds = useFolderManagerForUnreadOrderedIds(resolvedFolderId, !isUnreadOnly);
-  const orderedIds = isUnreadOnly ? unreadOrderedIds : folderOrderedIds;
+  const hiddenIds = useHiddenChatIds();
+  const sourceIds = isUnreadOnly ? unreadOrderedIds : folderOrderedIds;
+  const orderedIds = useMemo(() => isSaved || !hiddenIds.size ? sourceIds
+    : sourceIds?.filter((id) => !hiddenIds.has(id)), [isSaved, hiddenIds, sourceIds]);
   usePeerStoriesPolling(orderedIds);
 
   const chatsHeight = (orderedIds?.length || 0) * CHAT_HEIGHT_PX;
@@ -190,7 +194,7 @@ const ChatList = ({
 
     const pinnedCount = getPinnedChatsCount(resolvedFolderId) || 0;
     // The unread list skips read pinned chats, so its positions do not match the folder's
-    const pinnedIds = isUnreadOnly ? new Set(folderOrderedIds?.slice(0, pinnedCount)) : undefined;
+    const pinnedIds = isUnreadOnly || hiddenIds.size ? new Set(folderOrderedIds?.slice(0, pinnedCount)) : undefined;
 
     return viewportIds!.map((id, i) => {
       const isPinned = pinnedIds ? pinnedIds.has(id) : viewportOffset + i < pinnedCount;

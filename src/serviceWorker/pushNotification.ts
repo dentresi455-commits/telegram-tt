@@ -4,6 +4,7 @@ import { ACCOUNT_QUERY, APP_NAME } from '../config';
 import { getAccountSlot } from '../util/accountSlot';
 import { PUSH_IDB_STORE } from '../util/browser/idb';
 import { loadPasscodeMeta } from '../util/passcode/meta';
+import { shouldSuppressHiddenPush } from '../util/sendogramHiddenPush';
 import {
   getPushTarget, hashPushValue, parsePushEnvelope, PUSH_CLICK_PREFIX, PUSH_CLICK_TIMEOUT_MS, PUSH_DISPLAY_LOCK,
   PUSH_STATE_KEY, readPushKeyId, readPushMessageId, readPushState,
@@ -82,6 +83,7 @@ async function showNotification(notification: PushNotification, revision?: strin
     const account = state?.accounts[notification.slot];
     if (!state || !account || account.userHash !== notification.userHash) return;
     if (!isLocal && (state.isPaused || !account.isEnabled || state.revision !== revision)) return;
+    if (await shouldSuppressHiddenPush(account.userHash, notification.chatId)) return;
     const meta = await loadPasscodeMeta();
     if (isLocal && (notification.revision !== state.revision || notification.lockEpoch !== meta?.lockEpoch)) return;
     const shouldHide = (state.hasPasscode || Boolean(meta)) && !account.shouldShowPreviewsWhenLocked
@@ -169,6 +171,7 @@ async function openNotification(data: PushNotification) {
     const state = await readPushState();
     const currentAccount = state?.accounts[data?.slot];
     if (!currentAccount || currentAccount.userHash !== data.userHash) return undefined;
+    if (await shouldSuppressHiddenPush(currentAccount.userHash, data.chatId)) return undefined;
     const meta = await loadPasscodeMeta();
     const shouldHide = (state?.hasPasscode || Boolean(meta)) && !currentAccount.shouldShowPreviewsWhenLocked;
     const clients = await getAccountClients(currentAccount);

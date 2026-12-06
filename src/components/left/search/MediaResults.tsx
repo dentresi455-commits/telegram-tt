@@ -1,3 +1,4 @@
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
 import {
   memo, useCallback, useMemo, useRef,
 } from '../../../lib/teact/teact';
@@ -71,6 +72,7 @@ const MediaResults = ({
   // eslint-disable-next-line react-hooks-static-deps/exhaustive-deps -- `searchQuery` is required to prevent infinite message loading
   }, [searchMessagesGlobal, searchQuery]);
 
+  const hiddenIds = useHiddenChatIds();
   const foundMessages = useMemo(() => {
     if (!foundIds || !globalMessagesByChatId) {
       return MEMO_EMPTY_ARRAY;
@@ -78,10 +80,11 @@ const MediaResults = ({
 
     return foundIds.map((id) => {
       const [chatId, messageId] = parseSearchResultKey(id);
+      if (hiddenIds.has(chatId)) return undefined;
 
       return globalMessagesByChatId[chatId]?.byId[messageId];
     }).filter(Boolean);
-  }, [globalMessagesByChatId, foundIds]);
+  }, [globalMessagesByChatId, foundIds, hiddenIds]);
 
   const handleSelectMedia = useCallback((id: number, chatId: string) => {
     openMediaViewer({
@@ -131,8 +134,8 @@ const MediaResults = ({
   }
 
   const canRenderContents = useAsyncRendering([searchQuery], SLIDE_TRANSITION_DURATION) && !isLoading;
-  const isMediaGrid = canRenderContents && foundIds && foundIds.length > 0 && !searchQuery;
-  const isMessageList = canRenderContents && foundIds && foundIds.length > 0 && searchQuery;
+  const isMediaGrid = canRenderContents && foundMessages.length > 0 && !searchQuery;
+  const isMessageList = canRenderContents && foundMessages.length > 0 && searchQuery;
 
   const classNames = buildClassName(
     'search-content custom-scroll',
@@ -155,7 +158,7 @@ const MediaResults = ({
         noFastList
       >
         {!canRenderContents && <Loading />}
-        {canRenderContents && (!foundIds || foundIds.length === 0) && (
+        {canRenderContents && (!foundMessages.length) && (
           <NothingFound
             withSticker
             text={lang('ChatListSearchNoResults')}

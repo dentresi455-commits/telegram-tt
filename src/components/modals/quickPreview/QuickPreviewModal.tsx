@@ -9,6 +9,7 @@ import captureEscKeyListener from '../../../util/captureEscKeyListener';
 
 import useCurrentOrPrev from '../../../hooks/useCurrentOrPrev';
 import useHistoryBack from '../../../hooks/useHistoryBack';
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
 import useLastCallback from '../../../hooks/useLastCallback';
 
 import Wallpaper from '../../common/Wallpaper';
@@ -35,6 +36,7 @@ const QuickPreviewModal = ({
 }: OwnProps & StateProps) => {
   const { closeQuickPreview, openChat, openThread } = getActions();
 
+  const hiddenIds = useHiddenChatIds();
   const chatId = modal?.chatId;
   const threadId = modal?.threadId;
   const isOpen = Boolean(chatId);
@@ -63,7 +65,7 @@ const QuickPreviewModal = ({
 
   const { chatId: renderingChatId, threadId: renderingThreadId } = useCurrentOrPrev(modal, true) || {};
 
-  if (!renderingChatId) {
+  if (!renderingChatId || hiddenIds.has(renderingChatId)) {
     return undefined;
   }
 

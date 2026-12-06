@@ -1,3 +1,4 @@
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
 import { memo, useCallback, useMemo } from '../../../lib/teact/teact';
 import { getActions, getGlobal, withGlobal } from '../../../global';
 
@@ -71,6 +72,7 @@ const PublicPostsResults = ({
     }
   }, []);
 
+  const hiddenIds = useHiddenChatIds();
   const foundMessages = useMemo(() => {
     if (!foundIds || foundIds.length === 0) {
       return MEMO_EMPTY_ARRAY;
@@ -79,10 +81,11 @@ const PublicPostsResults = ({
     return foundIds
       .map((id) => {
         const [chatId, messageId] = parseSearchResultKey(id);
+        if (hiddenIds.has(chatId)) return undefined;
         return globalMessagesByChatId?.[chatId]?.byId[messageId];
       })
       .filter(Boolean);
-  }, [foundIds, globalMessagesByChatId]);
+  }, [foundIds, globalMessagesByChatId, hiddenIds]);
 
   function renderFoundMessage(message: ApiMessage) {
     const chatsById = getGlobal().chats.byId;

@@ -1,3 +1,4 @@
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
 import { memo, useCallback, useMemo } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
@@ -78,6 +79,7 @@ const ChatMessageResults = ({
     [searchChatId, isMobile, onReset],
   );
 
+  const hiddenIds = useHiddenChatIds();
   const foundMessages = useMemo(() => {
     if (!foundIds || foundIds.length === 0) {
       return MEMO_EMPTY_ARRAY;
@@ -86,12 +88,13 @@ const ChatMessageResults = ({
     return foundIds
       .map((id) => {
         const [chatId, messageId] = parseSearchResultKey(id);
+        if (hiddenIds.has(chatId)) return undefined;
 
         return globalMessagesByChatId?.[chatId]?.byId[messageId];
       })
       .filter(Boolean)
       .sort((a, b) => b.date - a.date);
-  }, [foundIds, globalMessagesByChatId]);
+  }, [foundIds, globalMessagesByChatId, hiddenIds]);
 
   function renderFoundMessage(message: ApiMessage) {
     const chat = chatsById[message.chatId];
@@ -141,7 +144,7 @@ const ChatMessageResults = ({
             <h3 className="section-heading topic-search-heading" dir={lang.isRtl ? 'auto' : undefined}>
               {lang('SearchResultTopics')}
             </h3>
-            {foundTopicIds.map((id) => {
+            {foundTopicIds.filter(() => !searchChatId || !hiddenIds.has(searchChatId)).map((id) => {
               return (
                 <LeftSearchResultTopic
                   chatId={searchChatId!}

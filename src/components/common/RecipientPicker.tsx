@@ -36,6 +36,7 @@ import sortChatIds from './helpers/sortChatIds';
 import useCurrentOrPrev from '../../hooks/useCurrentOrPrev';
 import { useFolderManagerForOrderedIds } from '../../hooks/useFolderManager';
 import useFolderTabs from '../../hooks/useFolderTabs';
+import useHiddenChatIds from '../../hooks/useHiddenChatIds';
 import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
 
@@ -179,7 +180,9 @@ const RecipientPicker = ({
     }
   });
 
+  const hiddenIds = useHiddenChatIds();
   const handleSelect = useLastCallback((peerId: string, threadId?: ThreadId) => {
+    if (hiddenIds.has(peerId)) return;
     if (isMultiSelect) {
       handleToggleSelection(peerId, threadId);
     } else {
@@ -221,7 +224,7 @@ const RecipientPicker = ({
       currentUserId,
     );
 
-    return filterChatIdsByType(global, sorted, filter);
+    return filterChatIdsByType(global, sorted, filter).filter((id) => !hiddenIds.has(id));
   }, [
     isOpen,
     pinnedIds,
@@ -235,6 +238,7 @@ const RecipientPicker = ({
     shouldFilterInviteable,
     orderedChatIds,
     shouldRenderFolders,
+    hiddenIds,
   ]);
 
   const renderingIds = useCurrentOrPrev(ids, true);
@@ -243,8 +247,8 @@ const RecipientPicker = ({
     const global = getGlobal();
     const source = topPeerIds?.length ? topPeerIds : (contactIds || []);
     const allowed = source.filter((id) => getIsRecipientAllowed(global, id, isForwarding, shouldFilterInviteable));
-    return filterChatIdsByType(global, allowed, filter).slice(0, RECENT_CONTACTS_LIMIT);
-  }, [topPeerIds, contactIds, filter, isForwarding, shouldFilterInviteable]);
+    return filterChatIdsByType(global, allowed, filter).filter((id) => !hiddenIds.has(id)).slice(0, RECENT_CONTACTS_LIMIT);
+  }, [topPeerIds, contactIds, filter, isForwarding, shouldFilterInviteable, hiddenIds]);
 
   const hasSelectedChips = isMultiSelect && selectedIds.length > 0;
 

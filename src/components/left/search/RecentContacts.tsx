@@ -1,3 +1,4 @@
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
 import {
   memo,
   useCallback, useEffect,
@@ -41,6 +42,9 @@ const RecentContacts = ({
   } = getActions();
 
   const lang = useLang();
+  const hiddenIds = useHiddenChatIds();
+  const visibleTopPeerIds = topPeerIds?.filter((id) => !hiddenIds.has(id));
+  const visibleRecentlyFoundIds = recentlyFoundChatIds?.filter((id) => !hiddenIds.has(id));
 
   const [isClearConfirmOpen, openClearConfirm, closeClearConfirm] = useFlag();
 
@@ -67,15 +71,15 @@ const RecentContacts = ({
 
   return (
     <div className="RecentContacts custom-scroll">
-      {topPeerIds?.length ? (
+      {visibleTopPeerIds?.length ? (
         <Island className="search-island island-recent-contacts">
-          <ListTopPeers peerIds={topPeerIds} onPeerClick={handleClick} />
+          <ListTopPeers peerIds={visibleTopPeerIds} onPeerClick={handleClick} />
         </Island>
       ) : undefined}
-      {recentlyFoundChatIds && (
+      {visibleRecentlyFoundIds && (
         <RecentContactsList
-          chatIds={recentlyFoundChatIds}
-          noTopBorder={!topPeerIds?.length}
+          chatIds={visibleRecentlyFoundIds}
+          noTopBorder={!visibleTopPeerIds?.length}
           onChatClick={handleClick}
           onClear={openClearConfirm}
         />

@@ -32,6 +32,7 @@ import {
   TMP_CHAT_ID,
 } from '../../config';
 import { IS_TRANSLATION_SUPPORTED } from '../../util/browser/windowEnvironment';
+import { canOpenHiddenChat } from '../../util/sendogramHiddenChats';
 import { isUserId } from '../../util/entities/ids';
 import { getCurrentTabId } from '../../util/establishMultitabRole';
 import { getMessageKey, isLocalMessageId } from '../../util/keys/messageKey';
@@ -129,6 +130,7 @@ export function selectCanOpenMessageList<T extends GlobalState>(
   type: MessageListType = 'thread',
   ...[tabId = getCurrentTabId()]: TabArgs<T>
 ) {
+  if (!canOpenHiddenChat(global.currentUserId, chatId)) return false;
   if (!selectTabState(global, tabId).richMediaUploadBlockingCount) return true;
 
   const currentMessageList = selectCurrentMessageList(global, tabId);

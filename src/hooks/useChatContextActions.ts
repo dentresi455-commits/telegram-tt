@@ -15,6 +15,7 @@ import { IS_TAURI } from '../util/browser/globalEnvironment';
 import { IS_OPEN_IN_NEW_TAB_SUPPORTED } from '../util/browser/windowEnvironment';
 import { isUserId } from '../util/entities/ids';
 import { compact } from '../util/iteratees';
+import { requestHiddenChats } from '../util/sendogramHiddenChats';
 import useSelector from './data/useSelector';
 import useLang from './useLang';
 
@@ -229,6 +230,10 @@ const useChatContextActions = ({
 
     const isInFolder = folderId !== undefined;
     const canManageListPlacement = !(isInCommunityPanel && isLinkedCommunityCollapsed);
+    const actionHide: MenuItemContextAction | undefined = currentUserId && !isSelf && !isServiceNotifications
+      && !isInCommunityPanel
+      ? { title: 'Chatni yashirish', icon: 'lock-filled', handler: () => requestHiddenChats(currentUserId, chat.id) }
+      : undefined;
 
     return compact<MenuItemContextAction>([
       actionOpenInNewTab,
@@ -239,6 +244,7 @@ const useChatContextActions = ({
       canManageListPlacement && actionPin,
       !isSelf && actionMute,
       !isSelf && !isServiceNotifications && !isInFolder && canManageListPlacement && actionArchive,
+      actionHide,
       actionReport,
       actionDelete,
     ]);
