@@ -1,3 +1,4 @@
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
 import { memo, useCallback, useMemo } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
@@ -55,15 +56,16 @@ const ContactList = ({
     openChat({ id, shouldReplaceHistory: true });
   }, [openChat]);
 
+  const hiddenIds = useHiddenChatIds();
   const listIds = useMemo(() => {
     if (!contactIds) {
       return undefined;
     }
 
-    const filteredIds = filterPeersByQuery({ ids: contactIds, query: filter, type: 'user' });
+    const filteredIds = filterPeersByQuery({ ids: contactIds.filter((id) => !hiddenIds.has(id)), query: filter, type: 'user' });
 
     return sortUserIds(filteredIds, usersById, userStatusesById);
-  }, [contactIds, filter, usersById, userStatusesById]);
+  }, [contactIds, filter, usersById, userStatusesById, hiddenIds]);
 
   const [viewportIds, getMore] = useInfiniteScroll(undefined, listIds, Boolean(filter));
 
