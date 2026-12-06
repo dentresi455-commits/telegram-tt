@@ -1,8 +1,9 @@
-import { memo, useEffect, useState } from '../../../lib/teact/teact';
+import { memo, useEffect, useRef, useState } from '../../../lib/teact/teact';
 import { getActions, getGlobal } from '../../../global';
 
 import { selectCurrentMessageList, selectTabState } from '../../../global/selectors';
 import { changeHiddenChatWithPushRules } from '../../../util/pushNotifications';
+import { runHiddenChatOperation } from '../../../util/hiddenChatOperation';
 import {
   canOpenHiddenChat, createHiddenPin, getHiddenChatIds, getPermittedHiddenChat, hasHiddenPin, HIDDEN_CHATS_REQUEST,
   isHiddenChat, isHiddenVaultUnlocked, lockHiddenChats, permitHiddenChat, unlockHiddenChats,
@@ -30,10 +31,13 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState('');
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const operationRef = useRef<AbortController>();
   const isPageOpen = Boolean(request) && !isScreenLocked;
   const showChats = isPageOpen && isUnlocked && isHiddenVaultUnlocked(accountId);
 
   function resetDialog() {
+    operationRef.current?.abort();
+    operationRef.current = undefined;
     setRequest(undefined);
     setPin('');
     setConfirmation('');
@@ -80,6 +84,8 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
     window.addEventListener('pagehide', handleClose);
     window.addEventListener('storage', onStorage);
     return () => {
+      operationRef.current?.abort();
+      operationRef.current = undefined;
       lockHiddenChats();
       window.removeEventListener(HIDDEN_CHATS_REQUEST, onRequest);
       document.removeEventListener('visibilitychange', onVisibility);
@@ -97,66 +103,92 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
   }, [accountId, currentChatId, isScreenLocked]);
 
   async function submitPin() {
-    if (!request || isBusy) return;
+    if (!request || operationRef.current) return;
+    const operation = new AbortController();
+    operationRef.current = operation;
     setIsBusy(true);
     setError('');
     try {
-      const status = hasHiddenPin(accountId)
-        ? await unlockHiddenChats(accountId, pin)
-        : await createHiddenPin(accountId, pin, confirmation) ? 'ok' : 'invalid';
-      if (status !== 'ok') {
-        setError(status === 'blocked' ? 'Urinishlar cheklangan. Keyinroq urinib ko‘ring.' : 'PIN-kodni tekshiring.');
-        return;
-      }
-      if (!isHiddenVaultUnlocked(accountId)) return;
-      setPin('');
-      setConfirmation('');
-      if (request.chatId) {
-        const global = getGlobal();
-        if (selectTabState(global).richMediaUploadBlockingCount) {
-          setError('Yuklash tugagach qayta urinib ko‘ring.');
-          lockHiddenChats();
+      await runHiddenChatOperation(operation, async (signal) => {
+        const status = hasHiddenPin(accountId)
+          ? await unlockHiddenChats(accountId, pin)
+          : await createHiddenPin(accountId, pin, confirmation) ? 'ok' : 'invalid';
+        if (signal.aborted || operationRef.current !== operation) return;
+        if (status !== 'ok') {
+          setError(status === 'blocked' ? 'Urinishlar cheklangan. Keyinroq urinib ko‘ring.' : 'PIN-kodni tekshiring.');
           return;
         }
-        const id = request.chatId;
-        if (selectCurrentMessageList(global)?.chatId === id) {
-          openChat({ id: undefined, shouldReplaceHistory: true });
-        }
-        if (!await changeHiddenChatWithPushRules(accountId, id, true)) {
-          setError('Chatni yashirib bo‘lmadi.');
+        if (!isHiddenVaultUnlocked(accountId)) return;
+        setPin('');
+        setConfirmation('');
+        if (request.chatId) {
+          const global = getGlobal();
+          if (selectTabState(global).richMediaUploadBlockingCount) {
+            setError('Yuklash tugagach qayta urinib ko‘ring.');
+            lockHiddenChats();
+            return;
+          }
+          const id = request.chatId;
+          if (selectCurrentMessageList(global)?.chatId === id) {
+            openChat({ id: undefined, shouldReplaceHistory: true });
+          }
+          const changed = await changeHiddenChatWithPushRules(accountId, id, true, signal);
+          if (signal.aborted || operationRef.current !== operation) return;
+          if (!changed) {
+            lockHiddenChats();
+            setError('Chatni yashirib bo‘lmadi. Qayta urinib ko‘ring.');
+            return;
+          }
+          handleClose();
           return;
         }
-        handleClose();
-        return;
-      }
-      setHiddenIds(getHiddenChatIds(accountId));
-      setIsUnlocked(true);
+        setHiddenIds(getHiddenChatIds(accountId));
+        setIsUnlocked(true);
+      });
     } catch {
-      setError('Mahalliy himoya sozlamalarini ochib bo‘lmadi.');
+      if (operationRef.current !== operation) return;
+      lockHiddenChats();
+      setError(operation.signal.aborted
+        ? 'Jarayon cho‘zildi. PIN-kodni qayta kiriting.'
+        : 'Mahalliy himoya sozlamalarini ochib bo‘lmadi.');
     } finally {
-      setIsBusy(false);
+      if (operationRef.current === operation) {
+        operationRef.current = undefined;
+        setIsBusy(false);
+      }
     }
   }
 
   function openHidden(id: string) {
-    if (isBusy || !permitHiddenChat(accountId, id)) return;
+    if (operationRef.current || !permitHiddenChat(accountId, id)) return;
     openChat({ id, shouldReplaceHistory: true });
     resetDialog();
   }
 
   async function restoreHidden(id: string) {
-    if (isBusy || !isHiddenVaultUnlocked(accountId)) return;
+    if (operationRef.current || !isHiddenVaultUnlocked(accountId)) return;
+    const operation = new AbortController();
+    operationRef.current = operation;
     setIsBusy(true);
+    setError('');
     try {
-      if (await changeHiddenChatWithPushRules(accountId, id, false)) {
-        if (isHiddenVaultUnlocked(accountId)) setHiddenIds(getHiddenChatIds(accountId));
-      } else {
-        setError('Chatni qaytarib bo‘lmadi.');
-      }
+      const changed = await runHiddenChatOperation(operation, (signal) => (
+        changeHiddenChatWithPushRules(accountId, id, false, signal)
+      ));
+      if (operationRef.current !== operation || operation.signal.aborted) return;
+      if (changed && isHiddenVaultUnlocked(accountId)) setHiddenIds(getHiddenChatIds(accountId));
+      else setError('Chatni qaytarib bo‘lmadi.');
     } catch {
-      setError('Chatni qaytarib bo‘lmadi.');
+      if (operationRef.current !== operation) return;
+      lockHiddenChats();
+      setIsUnlocked(false);
+      setHiddenIds([]);
+      setError('Jarayon cho‘zildi. PIN-kodni qayta kiriting.');
     } finally {
-      setIsBusy(false);
+      if (operationRef.current === operation) {
+        operationRef.current = undefined;
+        setIsBusy(false);
+      }
     }
   }
 
@@ -222,9 +254,10 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
                   />
                 </label>
               )}
+              {isBusy && !pin && request.chatId && <p role="status">Chat maxfiy saqlanmoqda…</p>}
               {error && <p className="hidden-chats-error" role="alert">{error}</p>}
-              <Button type="submit" fluid noForcedUpperCase isLoading={isBusy}
-                disabled={pin.length !== 6 || (isSetup && confirmation.length !== 6)}
+              <Button type="submit" fluid noFastClick noPreventDefault noForcedUpperCase isLoading={isBusy}
+                disabled={isBusy || pin.length !== 6 || (isSetup && confirmation.length !== 6)}
               >
                 {isSetup ? 'Tasdiqlash' : 'Ochish'}
               </Button>
