@@ -1718,17 +1718,19 @@ const Message = ({
             className={buildClassName('disappearing-media-card', disappearingMedia.isExpired && 'is-expired')}
             size="smaller"
             color="translucent"
-            disabled={Boolean(isOwn || disappearingMedia.isExpired || isInSelectMode || isPreview
-              || isQuickPreview || isScheduled || isAccountFrozen)}
+            disabled={Boolean(disappearingMedia.type === 'photo' || isOwn || disappearingMedia.isExpired
+              || isInSelectMode || isPreview || isQuickPreview || isScheduled || isAccountFrozen)}
             shouldStopPropagation
-            onClick={() => getActions().openOneTimeMediaModal({ message })}
+            onClick={() => {
+              if (disappearingMedia.type === 'video') getActions().openOneTimeMediaModal({ message });
+            }}
           >
             {!disappearingMedia.isExpired && (
               <span className="disappearing-media-icon" aria-hidden="true">1</span>
             )}
             <span className="disappearing-media-label">
               {disappearingMedia.isExpired ? 'Ko‘rilgan' : disappearingMedia.type === 'photo'
-                ? 'Bir martalik rasm' : 'Bir martalik video'}
+                ? 'Bir martalik rasm · ochilmaydi' : 'Bir martalik video'}
             </span>
           </Button>
         )}
