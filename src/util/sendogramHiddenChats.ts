@@ -25,7 +25,12 @@ function key(accountId: string) {
 }
 
 function read(accountId: string): Vault | undefined {
-  const raw = localStorage.getItem(key(accountId));
+  let raw: string | null;
+  try {
+    raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(key(accountId));
+  } catch {
+    return undefined;
+  }
   if (!raw) return undefined;
   const value = JSON.parse(raw) as Vault;
   if (!/^[a-f0-9]{32}$/.test(value.salt) || !/^[a-f0-9]{64}$/.test(value.verifier)
@@ -59,12 +64,21 @@ export function isValidHiddenPin(pin: string) {
 }
 
 export function hasHiddenPin(accountId: string) {
-  return Boolean(read(accountId));
+  try {
+    return Boolean(read(accountId));
+  } catch {
+    return false;
+  }
 }
 
 // The index contains peer IDs only; Telegram messages remain in Telegram's ordinary cache.
 export function getHiddenChatIds(accountId?: string): string[] {
-  return accountId ? read(accountId)?.ids || [] : [];
+  try {
+    return accountId ? read(accountId)?.ids || [] : [];
+  } catch {
+    // Malformed or unavailable browser storage must not crash the ordinary chat UI.
+    return [];
+  }
 }
 
 export function isHiddenChat(accountId?: string, chatId?: string) {
