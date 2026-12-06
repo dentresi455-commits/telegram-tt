@@ -304,7 +304,7 @@ const LeftSideMenuItems = ({
             {canDownloadWindowsDesktop ? (
               <MenuItem
                 icon="install"
-                href="https://github.com/dentresi455-commits/telegram-tt/releases/download/desktop-v1.0.0/SendoGram-Setup.exe"
+                href="https://github.com/dentresi455-commits/telegram-tt/releases/download/desktop-v1.0.1/SendoGram-Setup.exe"
                 download="SendoGram-Setup.exe"
                 testId="main-menu-install-desktop"
               >
