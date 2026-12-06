@@ -8,11 +8,12 @@ type Options = {
 const MANIFEST_FILE_NAME = 'site.webmanifest';
 const APPLE_MANIFEST_FILE_NAME = 'site_apple.webmanifest';
 const MANIFEST_ICON_SIZES = [192, 512];
+const ICON_VERSION = 'sg2';
 
 export default function buildWebManifestPlugin({ id, isProductionApp }: Options): Plugin {
   const devSuffix = isProductionApp ? '' : '-dev';
   const maskableIcon = {
-    src: `icon-maskable${devSuffix}-512x512.png`,
+    src: `icon-maskable${devSuffix}-512x512.png?v=${ICON_VERSION}`,
     sizes: '512x512',
     type: 'image/png',
     purpose: 'maskable',
@@ -74,7 +75,7 @@ function buildManifest(id: string | undefined, isProductionApp: boolean, icons: 
 
 function buildIcons(prefix: string) {
   return MANIFEST_ICON_SIZES.map((size) => ({
-    src: `${prefix}-${size}x${size}.png`,
+    src: `${prefix}-${size}x${size}.png?v=${ICON_VERSION}`,
     sizes: `${size}x${size}`,
     type: 'image/png',
   }));
