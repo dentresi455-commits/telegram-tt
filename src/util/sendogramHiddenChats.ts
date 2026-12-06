@@ -101,6 +101,14 @@ export function getPermittedHiddenChat(accountId: string) {
   return unlockedAccount === accountId ? permittedChat : undefined;
 }
 
+// End one chat's permission while keeping this account's private list unlocked.
+export function clearPermittedHiddenChat(accountId: string) {
+  if (unlockedAccount !== accountId || !permittedChat) return false;
+  permittedChat = undefined;
+  window.dispatchEvent(new Event(HIDDEN_CHATS_CHANGED));
+  return true;
+}
+
 export function canOpenHiddenChat(accountId?: string, chatId?: string) {
   return !isHiddenChat(accountId, chatId) || (unlockedAccount === accountId && permittedChat === chatId);
 }

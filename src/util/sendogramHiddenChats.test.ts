@@ -2,8 +2,8 @@ import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  canOpenHiddenChat, createHiddenPin, getHiddenChatIds, hasHiddenPin, isValidHiddenPin,
-  lockHiddenChats, permitHiddenChat, setChatHidden, unlockHiddenChats,
+  canOpenHiddenChat, clearPermittedHiddenChat, createHiddenPin, getHiddenChatIds, hasHiddenPin, isValidHiddenPin,
+  isHiddenVaultUnlocked, lockHiddenChats, permitHiddenChat, setChatHidden, unlockHiddenChats,
 } from './sendogramHiddenChats';
 
 describe('SendoGram hidden chat local gate', () => {
@@ -49,6 +49,43 @@ describe('SendoGram hidden chat local gate', () => {
     lockHiddenChats();
     expect(canOpenHiddenChat('a', 'peer1')).toBe(false);
     expect(canOpenHiddenChat('a', 'peer2')).toBe(true);
+  });
+
+  it('keeps the private list unlocked when returning from a permitted chat', async () => {
+    expect(await createHiddenPin('a', '012345', '012345')).toBe(true);
+    expect(setChatHidden('a', 'peer1', true)).toBe(true);
+    expect(setChatHidden('a', 'peer2', true)).toBe(true);
+    expect(permitHiddenChat('a', 'peer1')).toBe(true);
+    expect(clearPermittedHiddenChat('b')).toBe(false);
+    expect(canOpenHiddenChat('a', 'peer1')).toBe(true);
+    expect(clearPermittedHiddenChat('a')).toBe(true);
+    expect(isHiddenVaultUnlocked('a')).toBe(true);
+    expect(canOpenHiddenChat('a', 'peer1')).toBe(false);
+    expect(permitHiddenChat('a', 'peer2')).toBe(true);
+    expect(canOpenHiddenChat('a', 'peer2')).toBe(true);
+    lockHiddenChats();
+    expect(canOpenHiddenChat('a', 'peer2')).toBe(false);
+  });
+
+  it('isolates two accounts even when the peer IDs overlap', async () => {
+    expect(await createHiddenPin('a', '012345', '012345')).toBe(true);
+    expect(setChatHidden('a', 'shared', true)).toBe(true);
+    expect(setChatHidden('a', 'only-a', true)).toBe(true);
+    lockHiddenChats();
+    expect(await createHiddenPin('b', '654321', '654321')).toBe(true);
+    expect(setChatHidden('b', 'shared', true)).toBe(true);
+    expect(setChatHidden('b', 'only-b', true)).toBe(true);
+    expect(getHiddenChatIds('a')).toEqual(['shared', 'only-a']);
+    expect(getHiddenChatIds('b')).toEqual(['shared', 'only-b']);
+    expect(isHiddenVaultUnlocked('a')).toBe(false);
+    expect(permitHiddenChat('a', 'shared')).toBe(false);
+    expect(permitHiddenChat('b', 'shared')).toBe(true);
+    expect(canOpenHiddenChat('a', 'shared')).toBe(false);
+    lockHiddenChats();
+    expect(await unlockHiddenChats('a', '654321')).toBe('invalid');
+    expect(await unlockHiddenChats('a', '012345')).toBe('ok');
+    expect(isHiddenVaultUnlocked('b')).toBe(false);
+    expect(getHiddenChatIds('b')).toEqual(['shared', 'only-b']);
   });
 
   it('does not rewrite unchanged chat IDs or broadcast a list change during routine PIN verification', async () => {

@@ -93,6 +93,7 @@ type OwnProps = {
   offsetTop?: number;
   isSavedDialog?: boolean;
   isHiddenList?: boolean;
+  hiddenAccountId?: string;
   onOpenHidden?: (chatId: string) => void;
   onRestoreHidden?: (chatId: string) => void;
   isPreview?: boolean;
@@ -159,6 +160,7 @@ const Chat = ({
   communityFullInfo,
   isSavedDialog,
   isHiddenList,
+  hiddenAccountId,
   onOpenHidden,
   onRestoreHidden,
   currentUserId,
@@ -196,7 +198,7 @@ const Chat = ({
   } = getActions();
 
   const lang = useLang();
-  const hiddenIds = useHiddenChatIds();
+  const hiddenIds = useHiddenChatIds(isHiddenList ? hiddenAccountId : undefined);
 
   // The row itself acts on the same fast-click phase, so a plain `onClick` here
   // would let the chat open first and delay the panel
@@ -285,7 +287,8 @@ const Chat = ({
 
   const openChatEntry = useLastCallback(() => {
     if (isHiddenList) {
-      if (isHiddenVaultUnlocked(currentUserId) && hiddenIds.has(chatId)) onOpenHidden?.(chatId);
+      if (hiddenAccountId === currentUserId && isHiddenVaultUnlocked(currentUserId)
+        && hiddenIds.has(chatId)) onOpenHidden?.(chatId);
       return false;
     }
     if (!isPreview && isCommunity) {
@@ -453,7 +456,8 @@ const Chat = ({
   }, [isCommunity, chatId, currentUserId, isSavedDialog, isHiddenList]);
 
   // The normal lists never render a hidden row, even while its private page is open.
-  const canRenderHiddenRow = isHiddenList && isHiddenVaultUnlocked(currentUserId) && hiddenIds.has(chatId);
+  const canRenderHiddenRow = isHiddenList && hiddenAccountId === currentUserId
+    && isHiddenVaultUnlocked(currentUserId) && hiddenIds.has(chatId);
   if (!chat || (isHiddenList ? !canRenderHiddenRow : (!isSavedDialog && hiddenIds.has(chatId)))) {
     return undefined;
   }
@@ -497,7 +501,8 @@ const Chat = ({
         title: 'Yashirishni bekor qilish',
         icon: 'unlock',
         handler: () => {
-          if (isHiddenVaultUnlocked(currentUserId) && hiddenIds.has(chatId)) onRestoreHidden?.(chatId);
+          if (hiddenAccountId === currentUserId && isHiddenVaultUnlocked(currentUserId)
+            && hiddenIds.has(chatId)) onRestoreHidden?.(chatId);
         },
       }] : contextActions}
       withPortalForMenu={!isHiddenList}

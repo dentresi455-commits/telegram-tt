@@ -4,12 +4,14 @@ import { getActions, getGlobal } from '../../../global';
 import { selectCurrentMessageList, selectTabState } from '../../../global/selectors';
 import { changeHiddenChatWithPushRules } from '../../../util/pushNotifications';
 import {
-  canOpenHiddenChat, createHiddenPin, getHiddenChatIds, getPermittedHiddenChat, hasHiddenPin, HIDDEN_CHATS_REQUEST,
+  canOpenHiddenChat, clearPermittedHiddenChat, createHiddenPin, getPermittedHiddenChat, hasHiddenPin, HIDDEN_CHATS_REQUEST,
   isHiddenChat, isHiddenVaultUnlocked, lockHiddenChats, permitHiddenChat, unlockHiddenChats,
 } from '../../../util/sendogramHiddenChats';
 
 import useSelector from '../../../hooks/data/useSelector';
 import useHistoryBack from '../../../hooks/useHistoryBack';
+import useHiddenChatIds from '../../../hooks/useHiddenChatIds';
+import useLastCallback from '../../../hooks/useLastCallback';
 import Icon from '../../common/icons/Icon';
 import Button from '../../ui/Button';
 import Chat from './Chat';
@@ -21,7 +23,9 @@ type Request = { accountId: string; chatId?: string };
 
 function HiddenChatsDialog({ accountId }: { accountId: string }) {
   const { openChat, closeForumPanel, closeCommunityPanel, closeQuickPreview } = getActions();
+  const currentAccountId = useSelector(selectCurrentAccountId);
   const currentChatId = useSelector(selectCurrentChatId);
+  const isLeftColumnShown = useSelector(selectLeftColumnShown);
   const isScreenLocked = useSelector(selectLocked);
   const [request, setRequest] = useState<Request>();
   const [pin, setPin] = useState('');
@@ -29,9 +33,9 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState('');
-  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const hiddenIds = useHiddenChatIds(accountId);
   const operationRef = useRef<AbortController>();
-  const isPageOpen = Boolean(request) && !isScreenLocked;
+  const isPageOpen = Boolean(request) && !isScreenLocked && currentAccountId === accountId;
   const showChats = isPageOpen && isUnlocked && isHiddenVaultUnlocked(accountId);
 
   function resetDialog() {
@@ -43,11 +47,11 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
     setIsUnlocked(false);
     setIsBusy(false);
     setError('');
-    setHiddenIds([]);
   }
 
   function closeProtectedChat() {
     const global = getGlobal();
+    if (global.currentUserId !== accountId) return;
     const id = selectCurrentMessageList(global)?.chatId;
     closeQuickPreview();
     if (isHiddenChat(accountId, id)) {
@@ -57,18 +61,26 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
     }
   }
 
-  function handleClose() {
+  const handleClose = useLastCallback(() => {
     lockHiddenChats();
     closeProtectedChat();
     resetDialog();
-  }
+  });
 
   useHistoryBack({ isActive: isPageOpen, onBack: handleClose });
 
   useEffect(() => {
     function onRequest(event: Event) {
       const detail = (event as CustomEvent<Request>).detail;
-      if (!detail || detail.accountId !== accountId || getGlobal().passcode.isScreenLocked) return;
+      const global = getGlobal();
+      if (!detail || detail.accountId !== accountId || global.currentUserId !== accountId
+        || global.passcode.isScreenLocked) return;
+      // Returning to an already unlocked private list never asks for the PIN again.
+      if (!detail.chatId && isHiddenVaultUnlocked(accountId) && !getPermittedHiddenChat(accountId)) {
+        setRequest(detail);
+        setIsUnlocked(true);
+        return;
+      }
       handleClose();
       setRequest(detail);
     }
@@ -91,18 +103,32 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
       window.removeEventListener('pagehide', handleClose);
       window.removeEventListener('storage', onStorage);
     };
-  }, [accountId]);
+  }, [accountId, handleClose]);
 
   useEffect(() => {
-    if (isScreenLocked) handleClose();
-    else if (currentChatId && !canOpenHiddenChat(accountId, currentChatId)) handleClose();
-    else if (getPermittedHiddenChat(accountId) && getPermittedHiddenChat(accountId) !== currentChatId) {
-      lockHiddenChats();
+    if (isScreenLocked || currentAccountId !== accountId) {
+      handleClose();
+      return;
     }
-  }, [accountId, currentChatId, isScreenLocked]);
+    if (currentChatId && !canOpenHiddenChat(accountId, currentChatId)) {
+      handleClose();
+      return;
+    }
+    const permitted = getPermittedHiddenChat(accountId);
+    if (permitted && currentChatId !== permitted) {
+      if (!currentChatId && isHiddenVaultUnlocked(accountId) && isPageOpen) {
+        // Native chat Back returns to the existing private list, not to the lock screen.
+        clearPermittedHiddenChat(accountId);
+      } else {
+        // Opening an ordinary chat through an external route exits the private section.
+        handleClose();
+      }
+    }
+  }, [accountId, currentAccountId, currentChatId, isScreenLocked, isPageOpen, handleClose]);
 
   async function submitPin(enteredPin: string, enteredConfirmation = '') {
-    if (!request || operationRef.current || enteredPin.length !== 6) return;
+    if (!request || operationRef.current || enteredPin.length !== 6
+      || getGlobal().currentUserId !== accountId) return;
     const operation = new AbortController();
     operationRef.current = operation;
     const { signal } = operation;
@@ -114,7 +140,7 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
       const status = hasHiddenPin(accountId)
         ? await unlockHiddenChats(accountId, enteredPin)
         : await createHiddenPin(accountId, enteredPin, enteredConfirmation) ? 'ok' : 'invalid';
-      if (signal.aborted || operationRef.current !== operation) return;
+      if (signal.aborted || operationRef.current !== operation || getGlobal().currentUserId !== accountId) return;
       if (status !== 'ok') {
         setPin('');
         setError(status === 'blocked' ? 'Urinishlar cheklangan. Keyinroq urinib ko‘ring.' : 'PIN-kodni tekshiring.');
@@ -122,7 +148,6 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
       }
       if (!isHiddenVaultUnlocked(accountId)) return;
       if (!request.chatId) {
-        setHiddenIds(getHiddenChatIds(accountId));
         setIsUnlocked(true);
         setPin('');
         setConfirmation('');
@@ -160,14 +185,18 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
     }
   }
 
-  function openHidden(id: string) {
-    if (operationRef.current || !permitHiddenChat(accountId, id)) return;
-    openChat({ id, shouldReplaceHistory: true });
-    resetDialog();
-  }
+  const openHidden = useLastCallback((id: string) => {
+    const global = getGlobal();
+    if (!showChats || operationRef.current || global.currentUserId !== accountId
+      || global.passcode.isScreenLocked || selectTabState(global).richMediaUploadBlockingCount
+      || !permitHiddenChat(accountId, id)) return;
+    // The private list stays mounted while the native middle column shows the chat.
+    // Replacing the message history removes any previously permitted hidden peer.
+    openChat({ id, shouldReplaceHistory: true, noForumTopicPanel: true });
+  });
 
   async function restoreHidden(id: string) {
-    if (operationRef.current || !isHiddenVaultUnlocked(accountId)) return;
+    if (operationRef.current || getGlobal().currentUserId !== accountId || !isHiddenVaultUnlocked(accountId)) return;
     const operation = new AbortController();
     operationRef.current = operation;
     setIsBusy(true);
@@ -175,8 +204,8 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
     try {
       const changed = await changeHiddenChatWithPushRules(accountId, id, false, operation.signal);
       if (operationRef.current !== operation || operation.signal.aborted) return;
-      if (changed && isHiddenVaultUnlocked(accountId)) setHiddenIds(getHiddenChatIds(accountId));
-      else setError('Chatni qaytarib bo‘lmadi.');
+      if (!changed) setError('Chatni qaytarib bo‘lmadi.');
+      else if (selectCurrentMessageList(getGlobal())?.chatId === id) clearPermittedHiddenChat(accountId);
     } catch {
       if (operationRef.current !== operation) return;
       setError('Chatni qaytarib bo‘lmadi.');
@@ -191,7 +220,8 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
   if (!isPageOpen || !request) return undefined;
   const isSetup = !hasHiddenPin(accountId);
   return (
-    <section className="HiddenChatsPage" data-testid="hidden-chats-page" aria-label={showChats ? 'Yashirin chatlar' : 'PIN-kod'}>
+    <section className={isLeftColumnShown ? 'HiddenChatsPage' : 'HiddenChatsPage hidden-chats-sidebar-closed'}
+      data-testid="hidden-chats-page" aria-label={showChats ? 'Yashirin chatlar' : 'PIN-kod'}>
       <header className="left-header hidden-chats-header">
         <button type="button" className="hidden-chats-nav hidden-chats-back" onClick={handleClose} aria-label="Orqaga">
           <Icon name="arrow-left" />
@@ -206,11 +236,12 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
       </header>
       {showChats ? (
         <div className="hidden-chats-list custom-scroll" data-testid="hidden-chats-list">
-          {hiddenIds.length ? hiddenIds.map((id) => (
+          {hiddenIds.size ? [...hiddenIds].map((id) => (
             <Chat
               key={id}
               chatId={id}
               isHiddenList
+              hiddenAccountId={accountId}
               animationType={ChatAnimationTypes.None}
               orderDiff={0}
               shiftDiff={0}
@@ -273,6 +304,12 @@ function HiddenChatsDialog({ accountId }: { accountId: string }) {
   );
 }
 
+function selectCurrentAccountId(global: ReturnType<typeof getGlobal>) {
+  return global.currentUserId;
+}
+function selectLeftColumnShown(global: ReturnType<typeof getGlobal>) {
+  return selectTabState(global).isLeftColumnShown;
+}
 function selectCurrentChatId(global: ReturnType<typeof getGlobal>) {
   return selectCurrentMessageList(global)?.chatId;
 }
