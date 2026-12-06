@@ -90,6 +90,8 @@ const SettingsHeader = ({
         return <h3>{lang('Notifications')}</h3>;
       case SettingsScreens.DataStorage:
         return <h3>{lang('DataSettings')}</h3>;
+      case SettingsScreens.SendoGram:
+        return <h3>SendoGram sozlamalari</h3>;
       case SettingsScreens.Privacy:
         return <h3>{lang('PrivacySettings')}</h3>;
       case SettingsScreens.AutoDeleteMessages:
