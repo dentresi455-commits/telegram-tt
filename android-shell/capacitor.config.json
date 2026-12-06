@@ -1,0 +1,9 @@
+{
+  "appId": "uz.sendogram.app",
+  "appName": "SendoGram",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  }
+}
